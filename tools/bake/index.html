@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>baking</title><canvas id="c"></canvas>
+<script type="module">
+// Bakes the light that falls on the floor around the fixed racquet: soft sun + sky occlusion.
+import * as THREE from 'three';
+import { frameParts, stringGeometry, poseGroup, mulberry, KEY, LIGHT_RECT as L, POSE } from '/src/racquet.js';
+const S = 1536, passes = +(new URLSearchParams(location.search).get('p') || 220);
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), preserveDrawingBuffer: true });
+r.setSize(S, S, false); r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(), rk = poseGroup(new THREE.Group()), hide = new THREE.MeshBasicMaterial({ side: 2 }); hide.colorWrite = false; hide.depthWrite = false;
+for (const [g] of frameParts()) { const m = new THREE.Mesh(g, hide); m.castShadow = true; rk.add(m); }
+{ const m = new THREE.Mesh(stringGeometry(150, 5, 0.0105), hide); m.castShadow = true; rk.add(m); }
+scene.add(rk);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: '#fff' })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const cam = new THREE.OrthographicCamera(-L.w / 2, L.w / 2, L.h / 2, -L.h / 2, 0.1, 50); cam.up.set(0, 0, -1); cam.position.set(L.x + L.w / 2, 30, L.z + L.h / 2); cam.lookAt(cam.position.x, 0, cam.position.z);
+const T = new THREE.Vector3(5, 0.6, 1), span = 9.5;
+const mk = (c) => { const l = new THREE.DirectionalLight(c, 1); l.castShadow = true; l.shadow.mapSize.set(4096, 4096); const q = l.shadow.camera; q.left = q.bottom = -span; q.right = q.top = span; q.near = 0.1; q.far = span * 6; l.shadow.bias = -0.0004; l.shadow.normalBias = 0.01; l.shadow.radius = 1; l.target.position.copy(T); scene.add(l, l.target); return l; };
+const sun = mk(KEY.color), sky = mk('#fff'), kd = new THREE.Vector3(...KEY.dir).normalize(), R = mulberry(7);
+const mkT = () => new THREE.WebGLRenderTarget(S, S, { type: THREE.FloatType }); const one = mkT(), acc = mkT();
+const quad = (fs, u, blend) => { const m = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: fs, uniforms: u, depthTest: false }); if (blend) { m.blending = THREE.CustomBlending; m.blendSrc = m.blendDst = THREE.OneFactor; m.transparent = true; } const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m)); return s; };
+const oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), add = quad('uniform sampler2D t;varying vec2 v;void main(){gl_FragColor=texture2D(t,v);}', { t: { value: one.texture } }, true);
+r.setRenderTarget(acc); r.setClearColor(0, 0); r.clear();
+for (let i = 0; i < passes; i++) {
+  sun.position.copy(T).addScaledVector(kd.clone().add(new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).multiplyScalar(KEY.soft * 2)).normalize(), span * 3); sun.intensity = KEY.intensity;
+  const u = (i + 0.5) / passes, ph = i * 2.399963 + R() * 0.3, s = Math.sqrt(u);
+  sky.position.copy(T).addScaledVector(new THREE.Vector3(Math.cos(ph) * s, Math.sqrt(1 - u) + 0.08, Math.sin(ph) * s).normalize(), span * 3); sky.color.setRGB(0.55, 0.68, 1); sky.intensity = 0.62;
+  cam.setViewOffset(S, S, R() - 0.5, R() - 0.5, S, S);
+  r.setRenderTarget(one); r.setClearColor(0, 1); r.clear(); r.render(scene, cam);
+  r.setRenderTarget(acc); r.autoClear = false; r.render(add, oc); r.autoClear = true;
+  if (i % 8 === 0) { r.getContext().finish(); await new Promise((z) => setTimeout(z)); }
+}
+const px = new Float32Array(4); r.readRenderTargetPixels(acc, 6, 6, 1, 1, px); document.body.dataset.open = [...px].slice(0, 3).map((x) => (x / passes).toFixed(4)).join(',');
+// stored as sqrt(light / open light) so 8 bits are enough in the shade
+r.setRenderTarget(null); r.render(quad('uniform sampler2D t;uniform vec3 o;uniform float n;varying vec2 v;void main(){gl_FragColor=vec4(sqrt(clamp(texture2D(t,v).rgb/n/o,0.,1.)),1.);}', { t: { value: acc.texture }, n: { value: passes }, o: { value: new THREE.Vector3(...document.body.dataset.open.split(',').map(Number)) } }), oc);
+r.getContext().finish(); document.title = 'done';
+</script>

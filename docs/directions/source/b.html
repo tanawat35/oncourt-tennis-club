@@ -1,0 +1,80 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><title>loading</title><link rel="stylesheet" href="base.css">
+<style>
+@font-face{font-family:Loma;font-weight:700;src:local('Loma Bold'),local('Loma-Bold')}@font-face{font-family:Loma;font-weight:400;src:local('Loma')}
+body{font-family:Plex,sans-serif;color:#2a100a;background:#c4654c}
+.p{position:absolute}h1{margin:0;font-size:52px;line-height:1.34;font-weight:600}
+.btn{display:inline-block;background:#2b1a52;color:#fff;font-weight:600;font-size:18px;padding:17px 28px;border-radius:40px}
+.pin{position:absolute;font-size:16px;font-weight:700;white-space:nowrap}.pin:before{content:'';position:absolute;left:-54px;top:12px;width:46px;height:1.5px;background:currentColor}
+.pin.r:before{left:auto;right:-54px}
+nav{display:flex;gap:30px;font-size:16px}
+.rail{position:absolute;left:50%;translate:-50% 0;bottom:40px;width:760px}
+.rail .t{height:3px;background:currentColor;position:relative}.rail .k{position:absolute;top:-13px;width:29px;height:29px;border-radius:50%;background:#dbe43a;box-shadow:0 3px 8px #0005}
+.rail .n{display:flex;justify-content:space-between;font-size:15px;margin-top:16px}
+</style><canvas id="c"></canvas><div id="ui"></div>
+<script type="importmap">{"imports":{"three":"../../../node_modules/three/build/three.module.js","three/addons/":"../../../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import {THREE,accumulate,mulberry} from './acc.js';import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+const q=new URLSearchParams(location.search),night=q.get('m')==='2',passes=+(q.get('p')||64),W=innerWidth,H=innerHeight,R=mulberry(5);
+const img=u=>new Promise((s,f)=>{const i=new Image();i.onload=()=>s(i);i.onerror=f;i.src=u});const logo=await img('../../../public/media/logo.webp');
+await Promise.all([400,600].map(w=>document.fonts.load(w+' 40px Plex','กA')));
+const scene=new THREE.Scene();const GC=night?'#3a1c1a':'#c4654c';scene.background=new THREE.Color(GC);
+const std=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.8,...o});
+const add=(g,m,x,y,z,p=scene)=>{const a=new THREE.Mesh(g,m);a.position.set(x,y,z);a.castShadow=a.receiveShadow=true;p.add(a);return a};
+const bx=(w,h,d,m,x,y,z,p=scene,r=.03)=>add(new RoundedBoxGeometry(w,h,d,2,Math.min(r,w/2.1,h/2.1,d/2.1)),m,x,y,z,p);
+const tex=(w,h,fn,srgb=true)=>{const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace='srgb';t.anisotropy=8;return t};
+// endless court-surround ground
+const gt=tex(2048,2048,(g,w,h)=>{g.fillStyle='#b9553d';g.fillRect(0,0,w,h);for(let i=0;i<200000;i++){g.fillStyle=R()>.5?`rgba(255,200,170,${R()*.08})`:`rgba(70,10,0,${R()*.09})`;g.fillRect(R()*w,R()*h,1.6,1.6)}});gt.wrapS=gt.wrapT=1000;gt.repeat.set(14,14);
+const gr=add(new THREE.PlaneGeometry(400,400),std(night?'#5a4640':'#fff',{map:gt,roughness:.95}),0,0,0);gr.rotation.x=-Math.PI/2;
+// metres. Hall: X 20 wide, Z 38 long
+const HW=9.6,HL=18.6;const slab=bx(HW*2+1.4,.7,HL*2+1.4,std('#e6dfd2'),0,.35,0,scene,.12);
+const ct=tex(1200,2320,(g,w,h)=>{const k=w/(HW*2),X=x=>w/2+x*k,Y=z=>h/2+z*k;g.fillStyle='#b9553d';g.fillRect(0,0,w,h);g.fillStyle='#1f56b4';g.fillRect(X(-6.6),Y(-14.4),13.2*k,28.8*k);
+ for(let i=0;i<60000;i++){g.fillStyle=R()>.5?`rgba(255,255,255,${R()*.05})`:`rgba(0,0,30,${R()*.07})`;g.fillRect(R()*w,R()*h,2,2)}
+ g.strokeStyle='#f6f5ee';g.lineWidth=.11*k;const L=(a,b,c,d)=>{g.beginPath();g.moveTo(X(a),Y(b));g.lineTo(X(c),Y(d));g.stroke()};g.lineCap='square';
+ g.strokeRect(X(-5.485),Y(-11.885),10.97*k,23.77*k);L(-4.115,-11.885,-4.115,11.885);L(4.115,-11.885,4.115,11.885);L(-4.115,-6.4,4.115,-6.4);L(-4.115,6.4,4.115,6.4);L(0,-6.4,0,6.4);L(0,11.885,0,11.5);L(0,-11.885,0,-11.5)});
+const fl=add(new THREE.PlaneGeometry(HW*2,HL*2),std('#fff',{map:ct,roughness:.7}),0,.715,0);fl.rotation.x=-Math.PI/2;const F=.715;
+// walls: purple vinyl banners with the real logo, patched sheet panels above, dark frames
+const purple=len=>tex(Math.round(len*64),160,(g,w,h)=>{g.fillStyle='#3a2378';g.fillRect(0,0,w,h);for(let i=0;i<w;i+=3){g.fillStyle=`rgba(${R()>.5?'255,255,255':'0,0,0'},${R()*.06})`;g.fillRect(i,0,3,h)}const n=Math.round(len/4.6);for(let i=0;i<n;i++){const x=(i+.5)*w/n;g.save();g.beginPath();g.arc(x,h/2,56,0,7);g.fillStyle='#f3f2ec';g.fill();g.clip();g.drawImage(logo,x-58,h/2-58,116,116);g.restore()}});
+const patch=len=>tex(Math.round(len*40),160,(g,w,h)=>{const cs=['#c9b089','#b8875a','#a6532f','#d8cbb0','#8c6b4e','#c47a45','#e2d8c2','#9d9382'];const rows=6;for(let r=0;r<rows;r++){let x=0;while(x<w){const l=30+R()*150;g.fillStyle=cs[R()*cs.length|0];g.fillRect(x,r*h/rows,l,h/rows);g.fillStyle=`rgba(60,20,5,${R()*.3})`;g.fillRect(x,r*h/rows,l,h/rows*R());for(let k=0;k<14;k++){g.fillStyle=`rgba(${R()>.5?'255,240,215':'70,25,8'},${R()*.25})`;g.fillRect(x+R()*l,r*h/rows+R()*h/rows,R()*l*.4,1+R()*2)}x+=l}g.fillStyle='rgba(30,12,6,.5)';g.fillRect(0,r*h/rows,w,1.5)}});
+const frame=std('#1e1c22',{roughness:.5,metalness:.3}),steel=std('#d9d8d2',{roughness:.45,metalness:.25});
+const WH=6.2;
+function wall(len,x,z,ry,cut=1){const g=new THREE.Group();g.position.set(x,F,z);g.rotation.y=ry;scene.add(g);
+ bx(len,2.35,.14,std('#fff',{map:purple(len),roughness:.55}),0,1.175,0,g,.02);
+ if(cut<1)return g;bx(len,.5,.2,std('#55545c'),0,2.6,0,g);bx(len,3.1,.12,std('#fff',{map:patch(len),roughness:.8}),0,4.4,0,g,.02);
+ const n=Math.round(len/3.1);for(let i=0;i<=n;i++){bx(.16,WH,.3,frame,-len/2+i*len/n,WH/2,.12,g);}for(let y=2.9;y<6.2;y+=1.05)bx(len,.07,.2,frame,0,y,.1,g);return g}
+wall(HL*2,-HW,0,Math.PI/2);wall(HW*2,0,-HL,0);
+wall(HL*2,HW,0,-Math.PI/2,0);wall(HW*2,0,HL,Math.PI,0); // near walls cut down to banner height
+// net
+const nt=tex(1024,96,(g,w,h)=>{g.strokeStyle='#15151a';g.lineWidth=1.6;for(let x=0;x<w;x+=9){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}for(let y=0;y<h;y+=9){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}});
+const net=add(new THREE.PlaneGeometry(12.6,.98),std('#fff',{map:nt,transparent:true,alphaTest:.35,side:2}),0,F+.49,0);bx(12.6,.12,.07,std('#f4f3ec'),0,F+1,0);for(const s of[-1,1])add(new THREE.CylinderGeometry(.07,.07,1.15,12),frame,s*6.3,F+.57,0);bx(.07,1,.05,std('#f4f3ec'),0,F+.5,.02);
+// trusses under a lifted roof
+const roof=new THREE.Group();scene.add(roof);const RY=night?13.4:11.6;roof.position.set(0,RY,0);if(!night){roof.rotation.z=0}
+const rod=(a,b,r,m,p)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A);const c=add(new THREE.CylinderGeometry(r,r,d.length(),8),m,0,0,0,p);c.position.copy(A).add(B).multiplyScalar(.5);c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return c};
+const RW=HW+.6,rise=2.6;for(let z=-HL;z<=(night?-HL-1:HL+.1);z+=HL/3){rod([-RW,0,z],[RW,0,z],.09,steel,roof);rod([-RW,.1,z],[0,rise,z],.09,steel,roof);rod([RW,.1,z],[0,rise,z],.09,steel,roof);for(let i=-4;i<=4;i++){const x=i*RW/5,y=rise*(1-Math.abs(x)/RW);rod([x,0,z],[x,y,z],.05,steel,roof);if(i<4){const x2=(i+1)*RW/5,y2=rise*(1-Math.abs(x2)/RW);rod(i%2?[x,0,z]:[x,y,z],i%2?[x2,y2,z]:[x2,0,z],.045,steel,roof)}}}
+const rib=tex(512,64,(g,w,h)=>{for(let x=0;x<w;x++){const v=Math.abs(((x%16)/16)-.5)*2;const c=150+v*105|0;g.fillStyle=`rgb(${c},${c},${c})`;g.fillRect(x,0,1,h)}},false);rib.wrapS=1000;rib.repeat.set(5,1);
+const slope=Math.atan2(rise,RW),sl=Math.hypot(rise,RW)+.4;for(const s of night?[]:[-1]){const m=add(new THREE.BoxGeometry(HL*2+1.6,.1,sl),std('#e9e4d8',{bumpMap:rib,bumpScale:6,roughness:.6}),s*RW/2,rise/2+.16,0,roof);m.rotation.order='YXZ';m.rotation.y=Math.PI/2;m.rotation.x=s*slope}
+const lampM=new THREE.MeshBasicMaterial({color:new THREE.Color(night?6:1.3,night?5.2:1.25,night?3.9:1.1)});for(const x of[-4.6,4.6])for(let z=-13;z<=13;z+=6.5)bx(1.7,.12,.7,lampM,x,-.12,z,roof,.03).castShadow=false;
+if(night)roof.visible=false;else{for(const y of[0,.5,1])rod([RW*(1-y),rise*y,-HL-.6],[RW*(1-y),rise*y,HL+.6],.07,steel,roof)}
+// scale figures, hopper, benches
+function fig(x,z,ry,c,arm){const g=new THREE.Group();g.position.set(x,F,z);g.rotation.y=ry;scene.add(g);const m=std(c,{roughness:.7}),sk=std('#e9c3a0');add(new THREE.CapsuleGeometry(.11,.62,6,12),m,-.13,.42,.12,g).rotation.x=-.28;add(new THREE.CapsuleGeometry(.11,.62,6,12),m,.13,.42,-.12,g).rotation.x=.28;add(new THREE.CapsuleGeometry(.21,.42,8,16),m,0,1.08,0,g);add(new THREE.SphereGeometry(.15,20,16),sk,0,1.58,0,g);const a=add(new THREE.CapsuleGeometry(.07,.6,6,10),sk,.36,1.15,.24,g);a.rotation.set(-1.0,0,-arm);const h=add(new THREE.TorusGeometry(.19,.022,8,28),std('#16181c'),.62,1.25,.88,g);h.scale.y=1.25;h.rotation.y=.6;rod([.45,1.12,.52],[.58,1.1,.72],.022,std('#16181c'),g)}
+fig(1.6,12.6,Math.PI+.2,'#f3f1ea',.5);fig(-2.1,-12.2,.25,'#22262e',.6);fig(4.9,8.6,Math.PI+.8,'#dbe43a',.4);
+const by=std('#dbe43a',{roughness:.9});const ball=(x,y,z,s=.16)=>add(new THREE.SphereGeometry(s,20,16),by,x,F+y,z);for(let i=0;i<26;i++)ball(5.6+R()*1.6,.16,10.4+R()*3.4);ball(-.8,2.6,4.4,.2);
+{const g=new THREE.Group();g.position.set(6.2,F,9.4);scene.add(g);for(const a of[-1,1])for(const b of[-1,1])rod([a*.35,0,b*.35],[a*.3,.7,b*.3],.03,frame,g);bx(.8,.45,.8,std('#1a1b20'),0,.9,0,g);for(let i=0;i<14;i++)add(new THREE.SphereGeometry(.12,12,10),by,(R()-.5)*.55,1.16+R()*.08,(R()-.5)*.55,g)}
+for(const z of[-3.2,3.2]){bx(.55,.1,2.6,std('#c99a63'),8,F+.55,z);for(const d of[-1,1])bx(.45,.5,.1,frame,8,F+.27,z+d)}
+// pro shop annex, open top (layout is illustrative)
+{const g=new THREE.Group();g.position.set(-HW-4.3,0,HL-5.2);scene.add(g);bx(6.6,.7,9.4,std('#e6dfd2'),0,.35,0,g,.12);bx(5.8,.04,8.6,std('#a87548'),0,.72,0,g);bx(5.8,2.9,.18,std('#f4f1e8'),0,2.15,-4.2,g);bx(.18,2.9,8.6,std('#f4f1e8'),-2.85,2.15,0,g);bx(5.8,1.1,.18,std('#f4f1e8'),0,1.25,4.2,g);bx(.7,1.1,3.2,std('#efe7d6'),1.2,1.27,1.1,g);
+ for(let i=0;i<5;i++){const h=add(new THREE.TorusGeometry(.3,.045,8,30),std(['#16181c','#1f56b4','#b9553d','#16181c','#3a2378'][i]),-2.68,2.6,-3+i*1.05,g);h.rotation.y=Math.PI/2;h.scale.y=1.25;rod([-2.68,2.2,-3+i*1.05],[-2.68,1.6,-3+i*1.05],.045,frame,g)}
+ bx(.9,.5,.6,std('#c22f2a'),1.2,2.05,.6,g);add(new THREE.CylinderGeometry(.3,.3,.12,24),steel,1.2,2.36,.6,g);for(let i=0;i<3;i++)for(let j=0;j<6;j++)add(new THREE.CylinderGeometry(.1,.1,.36,12),by,-1.9+j*.34,1.3+i*.55,-3.95,g);for(let i=0;i<3;i++)bx(2.4,.05,.4,std('#5a4030'),-1.05,1.1+i*.55,-3.95,g)}
+const cam=new THREE.PerspectiveCamera(20,W/H,1,600);let look,opt;
+if(!night){look=new THREE.Vector3(-8.4,2.6,3.4);cam.position.set(62,58,70);cam.fov=22;opt={key:{dir:new THREE.Vector3(.75,1.25,.30),soft:.05,color:'#fff0dc',intensity:3.3},sky:d=>[1,.93,.88],skyIntensity:1.25,span:34,exposure:1.0,vignette:.25}}
+else{look=new THREE.Vector3(-3.4,2.2,-1.0);cam.position.set(10,17,50);cam.fov=25;
+ // lamps carry the light at night
+ const lamps=[];for(const x of[-4.6,4.6])for(const z of[-13,-4.3,4.3,13]){const s=new THREE.SpotLight('#ffe2b4',0,60,1.22,.8,1.6);s.position.set(x,F+9.2,z);s.target.position.set(x*.7,0,z);s.castShadow=true;s.shadow.mapSize.set(1024,1024);s.shadow.bias=-.0005;s.shadow.normalBias=.03;lamps.push(s);scene.add(s,s.target)}
+ opt={key:{dir:new THREE.Vector3(-.8,1,.4),soft:.2,color:'#8a7bd8',intensity:.16},sky:d=>[.55,.42,.62],skyIntensity:.16,span:34,exposure:1.0,vignette:.5,bloom:.5,aperture:.2,focus:47,
+  perPass:(i,n,r)=>{lamps.forEach((s,k)=>{const on=(i+k)%4===0;s.castShadow=on;s.visible=on;s.intensity=1050;s.position.x=(k<4?-4.6:4.6)+(r()-.5)*2.2;s.position.z=[-13,-4.3,4.3,13][k%4]+(r()-.5)*2.2})}}}
+cam.lookAt(look);cam.updateProjectionMatrix();
+const hdr=(c)=>`<div class="p" style="left:48px;right:48px;top:32px;display:flex;align-items:center;gap:38px;color:${c}"><img src="../../../public/media/logo.webp" style="width:54px;height:54px;border-radius:50%"><nav><a>เรียนกับโค้ช</a><a>ผลงานลูกศิษย์</a><a>ร้านและขึ้นเอ็น</a><a>แต้มสะสม</a></nav><span style="margin-left:auto">091-024-5124</span><span>EN</span></div>`;
+const rail=(p,c)=>`<div class="rail" style="color:${c}"><div class="t"><div class="k" style="left:calc(${p}% - 14px)"></div></div><div class="n"><span>06:00</span><span>10:00</span><span>14:00</span><span>18:00</span><span>22:00</span></div></div>`;
+document.getElementById('ui').innerHTML=night?hdr('#fff')+`<div class="p" style="left:48px;top:150px;color:#fff;width:330px"><h1 style="font-size:40px">19:00<br>คอร์ต 1 ว่าง</h1><p style="font-size:17px;line-height:1.75;margin:14px 0 24px">ฝนตกข้างนอกก็เล่นได้ ไฟเปิดทั้งสนาม<br>400 บาทต่อชั่วโมง (ราคาตัวอย่าง)</p><a class="btn" style="background:#dbe43a;color:#24170f">จองเวลา 19:00</a></div>`+rail(81,'#fff')
+:hdr('#2a100a')+`<div class="p" style="left:48px;top:160px;width:560px"><h1>สนามเทนนิสในร่ม<br>แห่งเดียวในอุตรดิตถ์</h1><p style="font-size:18px;line-height:1.75;margin:16px 0 28px;width:400px">เรียนกับโค้ชมาร์ค ITF Level 1 หรือจองคอร์ตเล่นเอง ฝนตกก็เล่นได้</p><a class="btn">จองคอร์ต</a><a style="margin-left:26px;font-size:18px;font-weight:600;border-bottom:2px solid">จองเรียน</a></div>`+rail(25,'#2a100a')+`<div class="p" style="right:48px;bottom:52px;font-size:16px;text-align:right;line-height:1.6">ลากเพื่อหมุนสนาม<br>เลื่อนเวลาเพื่อดูคอร์ตว่าง</div>`;
+await accumulate({canvas:document.getElementById('c'),scene,camera:cam,W,H,passes,look,target:new THREE.Vector3(0,3,0),bias:-.0006,nbias:.04,...opt});
+</script></html>

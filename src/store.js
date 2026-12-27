@@ -138,13 +138,22 @@ const maskPhone = (p) => { const n = normPhone(p); return n.slice(0, 3) + 'xxx' 
 class ConflictError extends Error { constructor() { super('conflict'); this.code = 'conflict'; } }
 
 // ── 3. Local (browser only) ─────────────────────────────────────────────
+/** Demo mode only: example taken slots so the timetable looks like a normal week. Never sent to a server. */
+function demoBusy(date) {
+  const occ = {};
+  let a = [...date].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
+  const r = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
+  for (const c of CLUB.courts) for (let h = CLUB.openHour; h < CLUB.closeHour; h++) if (r() < (h >= 17 && h < 21 ? 0.5 : h >= 9 ? 0.2 : 0.08)) occ[`${c.id}:${h}`] = true;
+  return occ;
+}
+
 class LocalStore {
   constructor() { this.kind = 'local'; this.subs = new Set(); window.addEventListener('storage', () => this.emit()); }
   read(k) { try { return JSON.parse(localStorage.getItem('oncourt:' + k) || '[]'); } catch { return this['mem_' + k] || []; } }
   write(k, v) { try { localStorage.setItem('oncourt:' + k, JSON.stringify(v)); } catch { this['mem_' + k] = v; } this.emit(); }
   emit() { this.subs.forEach((f) => f()); }
   subscribe(f) { this.subs.add(f); return () => this.subs.delete(f); }
-  async occupancy(date) { return occupancyFrom(this.read('bookings'), date); }
+  async occupancy(date) { return { ...(CLUB.demoBusy ? demoBusy(date) : {}), ...occupancyFrom(this.read('bookings'), date) }; }
   async createBooking(input) {
     const b = makeBooking(input);
     const occ = occupancyFrom(this.read('bookings'), b.date);

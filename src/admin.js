@@ -1,5 +1,5 @@
 // Coach dashboard (#admin): bookings, day schedule, members
-import { CLUB, PROGRAMS, PLANS, LEVELS, REWARDS, TIERS } from './content.js';
+import { CLUB, PROGRAMS, PLANS, LEVELS, REWARDS, TIERS, M } from './content.js';
 import { dateKey, pad } from './store.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,22 +32,22 @@ export function createAdmin(root, store, onClose) {
 
   function top() {
     return `<div class="adm-top">
-      <a class="brand" href="#hero" data-close><span class="brand-ball"></span><span class="brand-word" lang="en">ON <b>COURT</b></span></a>
+      <a class="brand" href="#hero" data-close><img src="${M('logo.webp')}" alt="On Court" width="44" height="44"></a>
       <strong style="font-weight:600">แผงควบคุมโค้ช</strong>
-      <div style="display:flex;gap:8px">${st.authed ? '<button class="btn btn-ghost btn-sm" data-refresh type="button">รีเฟรช</button>' : ''}<button class="btn btn-ghost btn-sm" data-close type="button">กลับหน้าเว็บ</button></div>
+      <div style="display:flex;gap:8px">${st.authed ? '<button class="btn line" data-refresh type="button">รีเฟรช</button>' : ''}<button class="btn line" data-close type="button">กลับหน้าเว็บ</button></div>
     </div>`;
   }
 
   function gate() {
     if (store.kind === 'artifact') {
-      return `${top()}<div class="gate panel"><h2 class="h3">สำหรับเจ้าของเว็บเท่านั้น</h2><p class="body">หน้านี้แสดงเฉพาะเจ้าของหรือผู้แก้ไขลิงก์นี้บน claude.ai</p></div>`;
+      return `${top()}<div class="gate"><h2 class="h3">สำหรับเจ้าของเว็บเท่านั้น</h2><p class="body">หน้านี้แสดงเฉพาะเจ้าของหรือผู้แก้ไขลิงก์นี้บน claude.ai</p></div>`;
     }
-    return `${top()}<form class="gate panel" data-login>
+    return `${top()}<form class="gate" data-login>
       <h2 class="h3">เข้าสู่ระบบโค้ช</h2>
       <label class="lbl" for="pin">รหัส PIN</label>
       <input class="input" id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" required>
       <p class="form-msg" role="alert">${esc(st.err)}</p>
-      <button class="btn btn-optic" type="submit" style="width:100%;margin-top:8px">เข้าสู่ระบบ</button>
+      <button class="btn navy" type="submit" style="width:100%;margin-top:8px">เข้าสู่ระบบ</button>
       ${store.kind === 'local' ? '<p class="store-note">โหมดทดลอง: PIN เริ่มต้นอยู่ในไฟล์ตั้งค่า (content.js)</p>' : ''}
     </form>`;
   }
@@ -90,7 +90,7 @@ export function createAdmin(root, store, onClose) {
     return `<div class="adm-tools">
         <select class="input" data-f="status" aria-label="กรองสถานะ">${[['all', 'ทุกสถานะ'], ['pending', 'รอยืนยัน'], ['confirmed', 'ยืนยันแล้ว'], ['cancelled', 'ยกเลิก']].map(([k, v]) => `<option value="${k}" ${st.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
         <input class="input" type="date" data-f="date" value="${esc(st.date)}" aria-label="กรองวัน">
-        ${st.date ? '<button class="btn btn-ghost btn-sm" type="button" data-clear>ล้างวัน</button>' : ''}
+        ${st.date ? '<button class="btn line" type="button" data-clear>ล้างวัน</button>' : ''}
         <span class="fine" style="margin:0">${list.length} รายการ</span>
       </div>
       ${list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>รหัส</th><th>ประเภท</th><th>วัน-เวลา</th><th>ลูกค้า</th><th>บาท</th><th>สถานะ</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">ยังไม่มีการจองในเงื่อนไขนี้</div>'}`;
@@ -110,7 +110,7 @@ export function createAdmin(root, store, onClose) {
       }
     }
     return `<div class="adm-tools"><input class="input" type="date" data-f="schedDate" value="${esc(st.schedDate)}" aria-label="เลือกวัน">
-      <span class="legend" style="margin:0"><span><i style="background:rgba(223,255,79,.3)"></i>เช่าคอร์ต</span><span><i style="background:rgba(255,214,160,.3)"></i>คลาสเรียน</span></span></div>
+      <span class="legend" style="margin:0"><span><i class="k-court"></i>เช่าคอร์ต</span><span><i class="k-lesson"></i>คลาสเรียน</span></span></div>
       <div class="tbl-wrap" style="padding:10px"><div class="sched" style="grid-template-columns:70px repeat(${cols - 1},minmax(140px,1fr))">${cells}</div></div>`;
   }
 
@@ -134,14 +134,14 @@ export function createAdmin(root, store, onClose) {
       <td><b class="pts-num">${money(p.balance)}</b></td><td>${money(p.lifetime)}</td>
       <td><span class="badge confirmed">${esc(tierName(p.tier))}</span></td>
       <td class="sub">${p.history[0] ? esc(new Date(p.history[0].createdAt).toLocaleDateString('th-TH-u-ca-gregory')) : ''}</td></tr>`).join('');
-    return `<form class="pts-form panel" data-points>
+    return `<form class="pts-form" data-points>
         <div class="field"><label class="lbl" for="pp-phone">เบอร์ลูกค้า</label><input class="input" id="pp-phone" name="phone" list="pp-list" inputmode="tel" required placeholder="08xxxxxxxx"><datalist id="pp-list">${phones.map((p) => `<option value="${esc(p)}">${esc(names[p] || '')}</option>`).join('')}</datalist></div>
         <div class="field"><label class="lbl" for="pp-act">รายการ</label><select class="input" id="pp-act" name="act">
           ${REWARDS.map((r) => `<option value="redeem:${r.id}">แลก ${esc(r.th)} (−${r.pts})</option>`).join('')}
           <option value="add">เพิ่มแต้มเอง (+)</option><option value="sub">หักแต้มเอง (−)</option></select></div>
         <div class="field"><label class="lbl" for="pp-amt">จำนวน (เพิ่ม/หักเอง)</label><input class="input" id="pp-amt" name="amt" type="number" min="1" step="1" placeholder="เช่น 20"></div>
         <div class="field"><label class="lbl" for="pp-note">หมายเหตุ</label><input class="input" id="pp-note" name="note" placeholder="เช่น โปรวันเกิด"></div>
-        <button class="btn btn-optic" type="submit">บันทึกแต้ม</button>
+        <button class="btn navy" type="submit">บันทึกแต้ม</button>
         <p class="form-msg ${st.ok ? 'ok' : ''}" role="status">${esc(st.ok || st.err)}</p>
       </form>
       ${st.points.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ลูกค้า</th><th>คงเหลือ</th><th>สะสมทั้งหมด</th><th>ระดับ</th><th>ล่าสุด</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">ยังไม่มีแต้มในระบบ แต้มจะเข้าอัตโนมัติเมื่อกดยืนยันการจองหรืออนุมัติสมาชิก</div>'}`;

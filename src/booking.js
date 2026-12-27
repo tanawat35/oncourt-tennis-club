@@ -13,7 +13,7 @@ export function durationsFor(programId) {
   return [1, 1.5, 2];
 }
 
-export function createBooker(root, store, getLang, modal) {
+export function createBooker(root, store, getLang, modal, onBooked) {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const days = Array.from({ length: CLUB.bookAheadDays }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() + i); return d; });
   const st = {
@@ -98,7 +98,7 @@ export function createBooker(root, store, getLang, modal) {
         ${CLUB.courts.map((c) => `<label class="chip"><input type="radio" name="court" value="${c.id}" ${st.court === c.id ? 'checked' : ''}><span>${esc(c[L()])}</span></label>`).join('')}
       </div></fieldset>
       ${tplDuration([1, 2])}
-      <fieldset class="field"><legend>${esc(t.time)}</legend><div class="times" id="bk-times"></div>${tplLegend()}</fieldset>
+      <fieldset class="field"><legend>${esc(t.time)}</legend><div id="bk-times"></div></fieldset>
       ${tplContact(false)}
       <div class="field"><label for="f-note">${esc(t.note)}</label><textarea class="input" id="f-note" name="note">${esc(st.form.note)}</textarea></div>`;
   }
@@ -109,7 +109,7 @@ export function createBooker(root, store, getLang, modal) {
       </div></fieldset>
       ${tplDates()}
       ${tplDuration(durationsFor(st.program))}
-      <fieldset class="field"><legend>${esc(t.time)}</legend><div class="times" id="bk-times"></div>${tplLegend()}</fieldset>
+      <fieldset class="field"><legend>${esc(t.time)}</legend><div id="bk-times"></div></fieldset>
       ${tplLevel()}
       ${tplContact(false)}
       <div class="field"><label for="f-note">${esc(t.note)}</label><textarea class="input" id="f-note" name="note">${esc(st.form.note)}</textarea></div>`;
@@ -122,11 +122,6 @@ export function createBooker(root, store, getLang, modal) {
       ${tplContact(true)}
       ${tplLevel()}`;
   }
-  function tplLegend() {
-    const t = T();
-    return `<div class="legend"><span><i></i>${esc(t.free)}</span><span class="n"><i></i>${esc(I18N[L()].court.night)}</span><span class="t"><i></i>${esc(t.taken)}</span></div>`;
-  }
-
   function renderTimes() {
     const box = root.querySelector('#bk-times');
     if (!box) return;
@@ -135,7 +130,7 @@ export function createBooker(root, store, getLang, modal) {
     for (let h = CLUB.openHour; h < CLUB.closeHour; h++) {
       const s = slotState(h);
       const label = s.ok ? t.free : s.why === 'past' ? t.past : s.why === 'coach' ? t.coachBusy : t.taken;
-      html += `<label class="chip ${h >= CLUB.nightFrom ? 'night' : ''}"><input type="radio" name="hour" value="${h}" ${st.hour === h ? 'checked' : ''} ${s.ok ? '' : 'disabled'} aria-label="${pad(h)}:00 ${esc(label)}"><span>${pad(h)}:00<small>${esc(label)}</small></span></label>`;
+      html += `<label class="chip "><input type="radio" name="hour" value="${h}" ${st.hour === h ? 'checked' : ''} ${s.ok ? '' : 'disabled'} aria-label="${pad(h)}:00 ${esc(label)}"><span>${pad(h)}:00<small>${esc(label)}</small></span></label>`;
     }
     box.innerHTML = html;
   }
@@ -159,8 +154,8 @@ export function createBooker(root, store, getLang, modal) {
     const total = price();
     box.innerHTML = `${lines.map(([k, v]) => `<div class="sum-line"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}
       <div class="sum-total"><span>${esc(t.total)}</span><span><b>${money(total)}</b> ฿</span></div>
-      <div class="sum-earn"><span>${esc(t.earn)}</span><span class="pts-chip">+${st.tab === 'member' ? POINTS.signupBonus : earnFor(total)}</span></div>
-      <button class="btn btn-optic" type="submit" ${st.busy ? 'disabled' : ''}>${esc(st.busy ? t.saving : st.tab === 'member' ? t.submitMember : t.submit)}</button>
+      <div class="sum-earn"><span>${esc(t.earn)}</span><span class="earn">+${st.tab === 'member' ? POINTS.signupBonus : earnFor(total)}</span></div>
+      <button class="btn navy" type="submit" ${st.busy ? 'disabled' : ''}>${esc(st.busy ? t.saving : st.tab === 'member' ? t.submitMember : t.submit)}</button>
       <p class="form-msg" role="alert">${esc(st.msg)}</p>
       ${store.kind === 'local' ? `<p class="store-note">${esc(t.demoNote)}</p>` : ''}`;
   }
@@ -209,6 +204,7 @@ export function createBooker(root, store, getLang, modal) {
         st.form.note = '';
       }
       st.errors = {};
+      onBooked?.();
     } catch (err) {
       st.msg = err.code === 'conflict' ? t.conflict : (err.message || 'Error');
       if (err.code === 'conflict') st.hour = null;
@@ -235,16 +231,15 @@ export function createBooker(root, store, getLang, modal) {
       } else pay = `<p class="fine">${esc(t.payAtClub)}</p>`;
     }
     modal.innerHTML = `<div class="modal-in">
-      <div class="modal-ball" aria-hidden="true">✓</div>
-      <h3 id="modal-title">${esc(kind === 'member' ? t.successMember : t.successTitle)}</h3>
+      <h3 id="modal-title" class="h2">${esc(kind === 'member' ? t.successMember : t.successTitle)}</h3>
       <p class="fine">${esc(kind === 'member' ? t.memberNo : t.ref)}</p>
       <div class="ref" lang="en">${esc(kind === 'member' ? rec.memberNo : rec.ref)}</div>
       ${lines.map(([k, v]) => `<div class="sum-line"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}
       <div class="sum-line"><span>${esc(t.total)}</span><span>${money(rec.price)} ฿</span></div>
-      <p class="pts-chip big">${esc(t.earnNote.replace('{n}', kind === 'member' ? POINTS.signupBonus : earnFor(rec.price)))}</p>
-      <p class="body" style="margin:12px auto 0;font-size:15px">${esc(t.successBody)}</p>
+      <p class="fine">${esc(t.earnNote.replace('{n}', kind === 'member' ? POINTS.signupBonus : earnFor(rec.price)))}</p>
+      <p class="fine">${esc(t.successBody)}</p>
       ${pay}
-      <button class="btn btn-optic" type="button" data-close>${esc(t.close)}</button>
+      <button class="btn navy" type="button" data-close>${esc(t.close)}</button>
     </div>`;
     modal.querySelector('[data-close]').addEventListener('click', () => modal.close());
     if (typeof modal.showModal === 'function') modal.showModal(); else modal.setAttribute('open', '');
@@ -291,9 +286,41 @@ export function createBooker(root, store, getLang, modal) {
     if (tab !== 'member') loadOcc();
   }
 
+  /** Short form opened from the string-bed timetable: the time is already chosen, only name and phone are left. */
+  async function quick(dlg, sel) {
+    const t = T(), tt = I18N[L()].times, f = st.form;
+    let occ = {}; try { occ = await store.occupancy(sel.date); } catch {}
+    const two = sel.hour + 2 <= CLUB.closeHour && !occ[`${sel.court}:${sel.hour + 1}`]; let dur = 1, busy = false;
+    const court = CLUB.courts.find((c) => c.id === sel.court)[L()];
+    const line = () => `${fmtDate(sel.date)} ${pad(sel.hour)}:00–${endTime(sel.hour, dur)}<br>${esc(court)} · ${money(courtPrice(sel.hour, dur))} ${esc(tt.baht)} <small>${esc(tt.sample)}</small>`;
+    dlg.innerHTML = `<form class="modal-in" novalidate>
+      <h3 id="quick-title" class="h2">${esc(tt.quickTitle)}</h3><p class="pick" id="q-line">${line()}</p>
+      ${two ? `<fieldset class="field"><legend>${esc(tt.hoursLabel)}</legend><div class="chips">${[1, 2].map((d) => `<label class="chip"><input type="radio" name="qd" value="${d}" ${d === 1 ? 'checked' : ''}><span>${d} ${esc(t.hr)}</span></label>`).join('')}</div></fieldset>` : ''}
+      <div class="field"><label for="q-name">${esc(t.name)}</label><input class="input" id="q-name" autocomplete="name" value="${esc(f.name)}" aria-describedby="qe-name"><span class="err" id="qe-name"></span></div>
+      <div class="field"><label for="q-phone">${esc(t.phone)}</label><input class="input" id="q-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="08x-xxx-xxxx" value="${esc(f.phone)}" aria-describedby="qe-phone"><span class="err" id="qe-phone"></span></div>
+      <p class="form-msg" role="alert"></p>
+      <div class="row"><button class="btn navy" type="submit">${esc(t.submit)}</button><button class="lnk" type="button" data-close>${esc(t.close)}</button></div>
+      ${store.kind === 'local' ? `<p class="fine">${esc(t.demoNote)}</p>` : ''}</form>`;
+    const q = (s) => dlg.querySelector(s), form = q('form');
+    q('[data-close]').onclick = () => dlg.close();
+    form.onchange = (e) => { if (e.target.name === 'qd') { dur = +e.target.value; q('#q-line').innerHTML = line(); } };
+    form.oninput = (e) => { const er = q('#qe-' + e.target.id.slice(2)); if (er) { er.textContent = ''; e.target.setAttribute('aria-invalid', 'false'); } };
+    form.onsubmit = async (e) => {
+      e.preventDefault(); if (busy) return;
+      const name = q('#q-name').value.trim(), ph = q('#q-phone').value.replace(/\D/g, ''), bad = [];
+      if (name.length < 2) bad.push(['name', t.required]);
+      if (!/^0\d{8,9}$/.test(ph)) bad.push(['phone', ph ? t.phoneBad : t.required]);
+      bad.forEach(([k, m]) => { q('#qe-' + k).textContent = m; q('#q-' + k).setAttribute('aria-invalid', 'true'); });
+      if (bad.length) { q('#q-' + bad[0][0]).focus(); return; }
+      f.name = name; f.phone = q('#q-phone').value; busy = true; const btn = q('[type=submit]'); btn.disabled = true; btn.textContent = t.saving;
+      try { const rec = await store.createBooking({ type: 'court', date: sel.date, hour: sel.hour, duration: dur, court: sel.court, level: null, name, phone: ph }); dlg.close(); await showSuccess({ kind: 'booking', rec }); render(); loadOcc(); onBooked?.(); } catch (err) { q('.form-msg').textContent = err.code === 'conflict' ? t.conflict : err.message || 'Error'; onBooked?.(); } finally { busy = false; btn.disabled = false; btn.textContent = t.submit; }
+    };
+    dlg.showModal(); q('#q-name').focus();
+  }
+
   render();
   loadOcc();
   const unsub = store.subscribe?.(() => { if (st.tab !== 'member') loadOcc(); });
 
-  return { render: () => { render(); }, setTab, destroy: () => unsub && unsub() };
+  return { render: () => { render(); }, setTab, quick, destroy: () => unsub && unsub() };
 }

@@ -1,206 +1,126 @@
 import './styles.css';
 import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { CLUB, COURT_RATE, PROGRAMS, PLANS, I18N, M, FILMS, GALLERY, ACHIEVEMENTS, REWARDS, TIERS } from './content.js';
-import { connectStore, pad, normPhone } from './store.js';
+import { CLUB, PROGRAMS, PLANS, I18N, M, FILMS, GALLERY, ACHIEVEMENTS, REWARDS, TIERS } from './content.js';
+import { connectStore, normPhone } from './store.js';
 import { createScene } from './scene.js';
+import { createTimetable } from './timetable.js';
+import { toggleSound, playPluck, playHit } from './sound.js';
 import { createBooker } from './booking.js';
 import { createAdmin } from './admin.js';
-
-gsap.registerPlugin(ScrollTrigger);
-document.documentElement.classList.add('js');
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => Number(n).toLocaleString('en-US');
-const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const mobile = window.matchMedia('(max-width: 860px), (pointer: coarse)').matches;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mobile = matchMedia('(max-width: 860px), (pointer: coarse)').matches;
+document.documentElement.classList.add('js');
 
-let lang = 'th';
-try { lang = localStorage.getItem('oncourt:lang') || (navigator.language?.startsWith('th') ? 'th' : 'th'); } catch {}
+let lang = 'th', soundOn = false, scene = null, times = null, booker, admin, lenis = null;
+try { lang = localStorage.getItem('oncourt:lang') === 'en' ? 'en' : 'th'; } catch {}
 const getLang = () => lang;
+const get = (path) => path.split('.').reduce((o, k) => (o ? o[k] : undefined), I18N[lang]);
 
-// ── loader progress
-const pctEl = $('#loader-pct');
-let pct = 0, pctTarget = 12;
-const pctTimer = setInterval(() => { pct += (pctTarget - pct) * 0.18; pctEl.textContent = Math.round(pct); }, 60);
-const bump = (v) => { pctTarget = Math.max(pctTarget, v); };
-
-// ── i18n
-function get(path, obj = I18N[lang]) { return path.split('.').reduce((o, k) => (o ? o[k] : undefined), obj); }
-
-function splitLines(el) {
-  const html = el.dataset.src ?? el.innerHTML;
-  el.dataset.src = html;
-  el.innerHTML = html.split(/<br\s*\/?>/i).map((line) => `<span class="w"><span>${line}</span></span>`).join('<br>');
-}
-
+// ── words
 function applyLang() {
   const t = I18N[lang];
   document.documentElement.lang = lang;
-  $$('[data-i18n]').forEach((el) => {
-    const v = get(el.dataset.i18n);
-    if (typeof v !== 'string') return;
-    if (el.classList.contains('split')) { el.dataset.src = v; splitLines(el); } else el.innerHTML = v;
-  });
-  $$('#lang span').forEach((s) => s.classList.toggle('on', s.dataset.l === lang));
-  $('#burger').setAttribute('aria-label', lang === 'th' ? 'เปิดเมนู' : 'Open menu');
+  $$('[data-i18n]').forEach((el) => { const v = get(el.dataset.i18n); if (typeof v === 'string') el.innerHTML = v; });
+  $('#hero-title').innerHTML = t.hero.lines.map(esc).join(' <br>');
+  $('#lang').textContent = lang === 'th' ? 'EN' : 'ไทย'; $('#lang').setAttribute('aria-label', lang === 'th' ? 'Switch to English' : 'เปลี่ยนเป็นภาษาไทย');
+  $('#menu').textContent = $('#links').classList.contains('open') ? t.nav.close : t.nav.menu;
+  $$('.sound').forEach((b) => { b.textContent = soundOn ? t.hero.soundOff : t.hero.soundOn; b.setAttribute('aria-pressed', String(soundOn)); });
 
   $('#coach-points').innerHTML = t.coach.points.map((p) => `<li>${esc(p)}</li>`).join('');
-  $('#steps').innerHTML = t.method.steps.map((s, i) => `<li class="step ${i === 0 ? 'on' : ''}"><span class="step-k" lang="en">${s.k}</span><div><div class="step-t" lang="en">${esc(s.t)}</div><p class="step-d">${esc(s.d)}</p></div></li>`).join('');
-  $('#program-cards').innerHTML = PROGRAMS.map((p) => `<article class="card reveal">
-      <div class="card-img"><img src="${M(p.img)}" alt="${esc(p[lang].name)} — On Court" loading="lazy" width="600" height="450"></div>
-      <span class="card-seats" lang="en">${esc(p.seats)} · ${p.hours} ${esc(t.programs.hours)}</span>
-      <h3 class="card-name" lang="en">${esc(p[lang].name)}</h3>
-      <p class="card-tag">${esc(p[lang].tag)}</p>
-      <p class="card-desc">${esc(p[lang].desc)}</p>
-      <div class="card-price"><b>${money(p.price)}</b><small>${esc(t.programs.unit[p.unit])}</small></div>
-      <a class="btn btn-ghost" href="#book" data-book="lesson" data-program="${p.id}">${esc(t.programs.book)}</a>
+  $('#films').innerHTML = FILMS.map((f) => `<figure class="${f.wide ? 'wide' : ''}"><video muted loop playsinline preload="none" poster="${M(f.src + '.webp')}" aria-label="${esc(f[lang])}"><source src="${M(f.src + '.mp4')}" type="video/mp4"></video><figcaption>${esc(f[lang])}</figcaption></figure>`).join('');
+  $('#program-rows').innerHTML = PROGRAMS.map((p) => `<article class="prow">
+      <img src="${M(p.img)}" alt="" loading="lazy" width="160" height="120">
+      <div><h3 class="h3">${esc(p[lang].name)}</h3><p>${esc(p[lang].desc)}</p></div>
+      <p class="who">${esc(p[lang].tag)}<br>${p.hours} ${esc(t.programs.hours)}</p>
+      <p class="price"><b>${money(p.price)}</b> ${esc(t.programs.unit[p.unit])}</p>
+      <a class="lnk" href="#book" data-book="lesson" data-program="${p.id}">${esc(t.programs.book)}</a>
     </article>`).join('');
-  $('#plans').innerHTML = PLANS.map((p) => `<article class="plan reveal ${p.featured ? 'featured' : ''}">
-      ${p.featured ? `<span class="plan-badge">${esc(t.member.popular)}</span>` : ''}
-      <h3 class="plan-name" lang="en">${esc(p[lang].name)}</h3>
-      <div class="plan-price"><b>${p.price ? money(p.price) : (lang === 'th' ? 'ฟรี' : 'FREE')}</b><small>${p.price ? esc(p[lang].note) + ' ฿' : ''}</small></div>
-      <ul>${p[lang].perks.map((k) => `<li>${esc(k)}</li>`).join('')}</ul>
-      <a class="btn ${p.featured ? 'btn-optic' : 'btn-ghost'}" href="#book" data-book="member" data-plan="${p.id}">${esc(t.member.join)} ${esc(p[lang].name)}</a>
-    </article>`).join('');
+  $('#plans').innerHTML = PLANS.map((p) => `<article class="plan"><h3 class="h3" lang="en">${esc(p[lang].name)}</h3>
+      <p class="price"><b>${p.price ? money(p.price) : lang === 'th' ? 'ฟรี' : 'Free'}</b> ${p.price ? esc((lang === 'th' ? 'บาท' : 'THB ') + p[lang].note) : ''}</p>
+      <ul class="plain">${p[lang].perks.map((k) => `<li>${esc(k)}</li>`).join('')}</ul>
+      <a class="lnk" href="#book" data-book="member" data-plan="${p.id}">${esc(t.member.join)} ${esc(p[lang].name)}</a></article>`).join('');
   $('#faq-list').innerHTML = t.faq.items.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
-  $('#films').innerHTML = FILMS.map((f) => `<figure class="film ${f.wide ? 'wide' : ''}">
-      <video muted loop playsinline preload="none" poster="${M(f.src + '.webp')}" aria-label="${esc(f[lang])}"><source src="${M(f.src + '.mp4')}" type="video/mp4"></video>
-      <figcaption>${esc(f[lang])}</figcaption></figure>`).join('');
   $('#fame-athlete').textContent = ACHIEVEMENTS.athlete[lang];
-  $('#fame-results').innerHTML = ACHIEVEMENTS.results.map((r) => `<li><span class="medal m${r.place[0]}" lang="en">${r.place}</span><div><b>${esc(r[lang].t)}</b><small>${esc(r[lang].e)}</small></div></li>`).join('');
-  $('#fame-photos').innerHTML = ACHIEVEMENTS.photos.map((f, i) => `<button type="button" class="fp fp${i}" data-lightbox="${M(f)}" data-cap="${esc(ACHIEVEMENTS.athlete[lang])}"><img src="${M(f)}" alt="${esc(ACHIEVEMENTS.athlete[lang])} — ${esc(t.fame.title)}" loading="lazy"></button>`).join('');
-  $('#shop-rules').innerHTML = t.shop.rules.map(([a, b]) => `<li><b>${esc(a)}</b><small>${esc(b)}</small></li>`).join('');
-  $('#pts-how').innerHTML = t.points.how.map(([a, b]) => `<li><b>${esc(a)}</b><span>${esc(b)}</span></li>`).join('');
-  $('#rewards').innerHTML = REWARDS.map((r) => `<li><span class="rw-pts" lang="en">${r.pts}<small>${esc(t.points.pts)}</small></span><span>${esc(r[lang])}</span></li>`).join('');
-  $('#gallery-grid').innerHTML = GALLERY.map((g) => `<button type="button" class="gi" data-lightbox="${M(g.f)}" data-cap="${esc(g[lang])}"><img src="${M(g.f)}" alt="${esc(g[lang])}" loading="lazy"><span>${esc(g[lang])}</span></button>`).join('');
+  $('#fame-results').innerHTML = ACHIEVEMENTS.results.map((r) => `<li><b>${esc(r[lang].t)}</b><span>${esc(r[lang].e)}</span></li>`).join('');
+  $('#fame-photos').innerHTML = ACHIEVEMENTS.photos.slice(0, 3).map((f, i) => `<button type="button" class="fp${i}" data-lightbox="${M(f)}" data-cap="${esc(ACHIEVEMENTS.athlete[lang])}"><img src="${M(f)}" alt="${esc([ACHIEVEMENTS.athlete[lang], t.fame.title].join(' '))}" loading="lazy"></button>`).join('');
+  $('#pts-how').innerHTML = t.points.how.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('');
+  $('#rewards').innerHTML = REWARDS.map((r) => `<li><span>${esc(r[lang])}</span><b>${r.pts} ${esc(t.points.pts)}</b></li>`).join('');
+  $('#gallery-grid').innerHTML = GALLERY.map((g) => `<button type="button" data-lightbox="${M(g.f)}" data-cap="${esc(g[lang])}"><img src="${M(g.f)}" alt="${esc(g[lang])}" loading="lazy" height="420"></button>`).join('');
   $('#pts-result').innerHTML = '';
-  const contacts = [
-    [CLUB.links.maps, t.contact.map, 'Google Maps'],
-    [CLUB.links.instagram, t.contact.ig, CLUB.handle],
-    [CLUB.links.facebook, t.contact.fb, 'OnCourt Tennis Club'],
-  ];
-  if (CLUB.links.line) contacts.push([CLUB.links.line, 'LINE', 'LINE']);
-  if (CLUB.phone) contacts.unshift(['tel:' + CLUB.phone.replace(/\D/g, ''), t.contact.call, CLUB.phone]);
-  $('#contact-row').innerHTML = contacts.map(([href, k, v]) => `<a class="contact-card" href="${esc(href)}" target="_blank" rel="noopener"><small>${esc(k)}</small><b lang="en">${esc(v)} ↗</b></a>`).join('');
-
-  $('#rate-day').textContent = money(COURT_RATE.day);
-  $('#rate-night').textContent = money(COURT_RATE.night);
-  $('#rate-day-t').textContent = `${pad(CLUB.openHour)}:00–${pad(CLUB.nightFrom)}:00`;
-  $('#rate-night-t').textContent = `${pad(CLUB.nightFrom)}:00–${pad(CLUB.closeHour)}:00`;
-  $('#open-hours').textContent = `${pad(CLUB.openHour)}:00–${pad(CLUB.closeHour)}:00`;
+  const c = [[CLUB.links.maps, t.contact.map], [CLUB.links.facebook, 'Facebook'], [CLUB.links.instagram, `Instagram ${CLUB.handle}`]];
+  if (CLUB.links.line) c.unshift([CLUB.links.line, 'LINE']);
+  $('#contact-row').innerHTML = c.map(([h, k]) => `<a class="lnk" href="${esc(h)}" target="_blank" rel="noopener">${esc(k)}</a>`).join('');
   $('#year').textContent = new Date().getFullYear();
-  document.title = lang === 'th' ? 'On Court Tennis Club อุตรดิตถ์ | สนามเทนนิสในร่ม · เรียนกับโค้ชมาร์ค' : 'On Court Tennis Club Uttaradit | Indoor courts · Coach Mark';
-
-  observeReveals();
+  document.title = lang === 'th' ? 'On Court อุตรดิตถ์ | จองคอร์ตเทนนิสในร่ม เรียนกับโค้ชมาร์ค' : 'On Court Uttaradit | Indoor tennis court and lessons';
+  sayTension();
+  scene?.setHeadline(t.hero.lines); times?.render(); booker?.render(); watchVideos();
 }
 
-// ── reveals (IntersectionObserver, cheap)
-let io;
-function observeReveals() {
-  if (!io) io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.15, rootMargin: '0px 0px -8% 0px' });
-  $$('.reveal:not(.in)').forEach((el, i) => {
-    if (!reduced) el.style.transitionDelay = (el.closest('.cards, .plans') ? (i % 4) * 90 : 0) + 'ms';
-    io.observe(el);
-  });
+function sayTension() {
+  const v = +$('#tension').value, t = I18N[lang].strings;
+  $('#tension-out').textContent = `${v} ${t.unit}`; const m = v < 51 ? t.soft : v < 58 ? t.mid : t.hard;
+  if ($('#tension-say').textContent !== m) $('#tension-say').textContent = m;
 }
 
-function animateHeadings(first) {
-  if (reduced) return;
-  $$('.split').forEach((el) => {
-    const inner = $$('.w > span', el);
-    if (el.closest('#hero')) {
-      if (first) gsap.from(inner, { yPercent: 110, duration: 1.4, ease: 'expo.out', stagger: 0.12, delay: 0.25 });
-      return;
-    }
-    gsap.from(inner, { yPercent: 110, duration: 1.1, ease: 'expo.out', stagger: 0.1, scrollTrigger: { trigger: el, start: 'top 85%', once: true } });
-  });
+// ── menu and in-page links
+function go(id, after) {
+  const el = $(id); if (!el) return;
+  // stages rest on the frame where the camera has arrived
+  const y = el.getBoundingClientRect().top + scrollY + (el.classList.contains('stage') ? 2 : 0);
+  if (lenis) lenis.scrollTo(y, { duration: Math.min(1.8, 0.7 + Math.abs(y - scrollY) / 6000), force: true, onComplete: after }); else { scrollTo(0, y); after?.(); }
 }
-
-// ── nav
-function initNav(lenis) {
-  const nav = $('#nav'), links = $('#nav-links'), burger = $('#burger');
-  const toggle = (open) => { links.classList.toggle('open', open); burger.setAttribute('aria-expanded', String(open)); };
-  burger.addEventListener('click', () => toggle(!links.classList.contains('open')));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggle(false); });
-  $$('a[href^="#"]').forEach(() => {});
+function initNav() {
+  const nav = $('#nav'), links = $('#links'), menu = $('#menu');
+  const toggle = (open) => { links.classList.toggle('open', open); document.documentElement.classList.toggle('menu-open', open); menu.setAttribute('aria-expanded', String(open)); menu.textContent = I18N[lang].nav[open ? 'close' : 'menu']; open ? lenis?.stop() : lenis?.start(); };
+  menu.addEventListener('click', () => toggle(!links.classList.contains('open')));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && links.classList.contains('open')) { toggle(false); menu.focus(); } });
   document.addEventListener('click', (e) => {
-    const a = e.target.closest('a[href^="#"]');
-    if (!a) return;
-    const id = a.getAttribute('href');
-    if (id === '#admin') return; // handled by hashchange
-    const target = id.length > 1 && document.querySelector(id);
-    if (!target) return;
-    e.preventDefault();
-    toggle(false);
+    const a = e.target.closest('a[href^="#"]'); if (!a) return;
+    const id = a.getAttribute('href'); if (id === '#admin' || id.length < 2 || !$(id)) return;
+    e.preventDefault(); if (links.classList.contains('open')) toggle(false);
     if (a.dataset.book) booker?.setTab(a.dataset.book, { program: a.dataset.program, plan: a.dataset.plan });
-    if (lenis) lenis.scrollTo(target, { duration: 1.6 });
-    else target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
     history.replaceState(null, '', id === '#hero' ? location.pathname + location.search : id);
-    if (id === '#book') setTimeout(() => $('#booker .tab[aria-selected="true"]')?.focus({ preventScroll: true }), lenis ? 1700 : 600);
+    go(id, () => { if (id === '#book') $('#booker .tab[aria-selected="true"]')?.focus({ preventScroll: true }); else if (id === '#times') $('#bed [tabindex="0"]')?.focus({ preventScroll: true }); });
   });
-  const secs = ['coach', 'film', 'programs', 'court', 'fame', 'points'];
-  return (y) => {
-    nav.classList.toggle('scrolled', y > 40);
-    let cur = '';
-    for (const id of secs) { const el = document.getElementById(id); if (el.offsetTop - innerHeight * 0.45 <= y) cur = id; }
-    $$('a', links).forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + cur));
-  };
+  let last = scrollY;
+  return (y, story) => { const dy = y - last; if (Math.abs(dy) > 6 || y < 40) { nav.classList.toggle('away', dy > 0 && y > innerHeight * 0.25); last = y; } nav.classList.toggle('filled', y > innerHeight * 0.6); if (story > 0.6 && story < 1.35) nav.classList.add('away'); };
 }
 
-// ── story position → scene + scoreboard
-function initStory(scene) {
-  const sections = $$('[data-stop]');
-  // each section holds the camera over a scroll range [a, b]; between ranges the camera travels
-  let ranges = [];
+// ── scroll position → camera
+function initStory() {
+  const secs = $$('[data-stop]'), solids = $$('.solid'), hero = $('.hero'), sides = [$('.times .side'), $('.strings .side')]; let ranges = [];
   const measure = () => {
-    ranges = sections.map((s) => {
-      const top = s.getBoundingClientRect().top + window.scrollY;
-      if (s.id === 'hero') return [0, 0];
-      if (s.id === 'method') return [top, top + s.offsetHeight - innerHeight]; // sticky: hold through
-      const c = top + s.offsetHeight / 2 - innerHeight / 2;
-      return [c, c];
-    });
+    ranges = secs.map((el) => { const top = el.offsetTop; if (el.id === 'hero') return [0, 0]; return el.classList.contains('stage') ? [top, top + el.offsetHeight - innerHeight] : [top - innerHeight * 0.4, 1e9]; });
   };
-  measure();
-  window.addEventListener('resize', measure);
-  ScrollTrigger.addEventListener('refresh', measure);
-  const score = $('#sb-score'), fill = $('#sb-fill'), board = $('.scoreboard'), solids = $$('.solid, .faq, .contact, .footer, .book');
-  let lastScore = '';
+  measure(); addEventListener('resize', measure); new ResizeObserver(measure).observe(document.body);
   return (y) => {
-    let s = 0;
-    const n = ranges.length;
-    if (y >= ranges[n - 1][0]) s = n - 1;
-    else for (let i = 0; i < n - 1; i++) {
-      const [a, b] = ranges[i], next = ranges[i + 1][0];
-      if (y >= a && y <= b) { s = i; break; }
-      if (y > b && y < next) { s = i + (y - b) / Math.max(1, next - b); break; }
+    let s = ranges.length - 1;
+    for (let i = 0; i < ranges.length; i++) {
+      const [a, b] = ranges[i], n = ranges[i + 1]?.[0];
+      if (y <= b) { s = i; if (y < a) s = i; break; }
+      if (n !== undefined && y < n) { s = i + (y - b) / (n - b); break; }
     }
-    scene?.setStory(reduced ? Math.round(s) : s);
-    const idx = Math.min(sections.length - 1, Math.round(s));
-    const sc = sections[idx].dataset.score;
-    if (sc !== lastScore) {
-      lastScore = sc; score.textContent = sc;
-      if (!reduced) gsap.fromTo(score, { yPercent: 40, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.5, ease: 'expo.out' });
-    }
-    fill.style.width = (s / (sections.length - 1)) * 100 + '%';
-    const vh = innerHeight;
-    const overSolid = solids.some((el) => { const r = el.getBoundingClientRect(); return r.top < vh - 20 && r.bottom > vh - 120; });
-    board.classList.toggle('off', s > 5.5 || overSolid);
+    if (reduced) s = Math.round(s);
+    scene?.setStory(s);
+    // words appear only when the camera has arrived, so they never slide across the racquet
+    if (scene) sides.forEach((el, i) => { const d = Math.abs(s - 1 - i), a = Math.min(1, Math.max(0, (0.16 - d) / 0.1)); el.style.opacity = a.toFixed(3); el.style.pointerEvents = a > 0.5 ? '' : 'none'; });
+    hero.style.setProperty('--gone', Math.min(1, y / (innerHeight * 0.35)).toFixed(3));
+    const covered = solids.some((el) => { const r = el.getBoundingClientRect(); return r.top <= 0 && r.bottom >= innerHeight; });
+    scene?.setVisible(!covered && $('#admin').hidden);
+    return s;
   };
 }
 
-function initMethod() {
-  ScrollTrigger.create({
-    trigger: '#method', start: 'top top', end: 'bottom bottom',
-    onUpdate: (self) => {
-      const i = Math.min(3, Math.floor(self.progress * 4.2));
-      $$('#steps .step').forEach((el, k) => el.classList.toggle('on', k <= i));
-    },
-  });
+function placeHero() {
+  if (!scene) return;
+  const r = document.documentElement.style, a = scene.heroPoint(-5.88, 1.36), l0 = scene.heroPoint(0, 3.32), l1 = scene.heroPoint(0, 3.84), p = scene.heroPoint(0.54, 5.8);
+  r.setProperty('--cta-x', Math.max(24, Math.round(a[0])) + 'px'); r.setProperty('--cta-y', Math.round(a[1]) + 'px'); r.setProperty('--line-y', Math.round(l0[1]) + 'px'); r.setProperty('--line-h', Math.round(l1[1] - l0[1]) + 'px'); r.setProperty('--cta-py', Math.round(p[1]) + 'px');
 }
 
 // ── lightbox
@@ -217,14 +137,10 @@ function initLightbox() {
 }
 
 // ── videos play only while visible
-function initVideos() {
-  const vio = new IntersectionObserver((es) => es.forEach((e) => {
-    const v = e.target;
-    if (e.isIntersecting && !reduced) { if (v.preload === 'none') v.preload = 'auto'; v.play().catch(() => {}); } else v.pause();
-  }), { threshold: 0.35 });
-  const watch = () => $$('#films video').forEach((v) => vio.observe(v));
-  watch();
-  return watch;
+let vio;
+function watchVideos() {
+  vio ||= new IntersectionObserver((es) => es.forEach(({ target: v, isIntersecting }) => { if (isIntersecting && !reduced) { v.preload = 'auto'; v.play().catch(() => {}); } else v.pause(); }), { threshold: 0.35 });
+  vio.disconnect(); $$('#films video').forEach((v) => { if (reduced) v.controls = true; vio.observe(v); });
 }
 
 // ── points lookup
@@ -244,7 +160,7 @@ function initPoints() {
     const pct = nt ? Math.round(((p.lifetime - cur.min) / (nt.min - cur.min)) * 100) : 100;
     box.innerHTML = `<div class="pts-card">
         <div><small>${esc(t.balance)}</small><b class="pts-big" lang="en">${money(p.balance)}</b></div>
-        <div class="pts-tier"><small>${esc(t.tier)}</small><span class="tier-badge" lang="en">${esc(tierName(p.tier))}</span></div>
+        <div class="pts-tier"><small>${esc(t.tier)}</small><span class="tier" lang="en">${esc(tierName(p.tier))}</span></div>
       </div>
       <div class="tier-bar"><i style="width:${pct}%"></i></div>
       <p class="fine">${esc(t.lifetime)} ${money(p.lifetime)} · ${esc(nt ? t.next.replace('{n}', money(nt.min - p.lifetime)).replace('{t}', nt.name) : t.maxTier)}</p>
@@ -256,68 +172,48 @@ function initPoints() {
 }
 
 // ── boot
-let booker, admin;
 async function boot() {
-  applyLang();
-  bump(30);
+  const root = document.documentElement;
+  await Promise.race([Promise.all(['500 40px Plex', '400 17px Plex', '600 17px Plex'].map((f) => document.fonts.load(f, 'กA1'))), new Promise((r) => setTimeout(r, 3000))]);
+  try { scene = createScene($('#gl'), { mobile, reduced }); } catch (e) { console.info('WebGL unavailable, using the still picture'); }
+  root.classList.add(scene ? 'gl' : 'no-gl'); root.style.setProperty('--still', `url("${new URL(M('hero-still.webp'), document.baseURI)}")`); root.style.setProperty('--still-p', `url("${new URL(M('hero-still-phone.webp'), document.baseURI)}")`); root.classList.toggle('portrait', innerWidth < innerHeight);
+  if (!reduced) { lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 0.95 }); gsap.ticker.lagSmoothing(0); }
 
-  // 3D scene
-  let scene = null;
-  const canvas = $('#gl');
-  try { scene = createScene(canvas, { mobile, reduced }); } catch (e) { console.warn('WebGL unavailable', e); }
-  if (!scene) { canvas.style.display = 'none'; document.documentElement.classList.add('no-webgl'); }
-  bump(65);
-
-  // smooth scroll
-  let lenis = null;
-  if (!reduced) {
-    lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.9, touchMultiplier: 1.2 });
-    lenis.on('scroll', ScrollTrigger.update);
-    gsap.ticker.add((t) => lenis.raf(t * 1000));
-    gsap.ticker.lagSmoothing(0);
-  }
-
-  const navUpdate = initNav(lenis);
-  const storyUpdate = initStory(scene);
-  const onScroll = () => { const y = window.scrollY; navUpdate(y); storyUpdate(y); };
-  if (lenis) lenis.on('scroll', onScroll);
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
-  initMethod();
-  initLightbox();
-  const watchVideos = initVideos();
-
-  // language toggle
-  $('#lang').addEventListener('click', () => {
-    lang = lang === 'th' ? 'en' : 'th';
-    try { localStorage.setItem('oncourt:lang', lang); } catch {}
-    applyLang();
-    $$('.reveal').forEach((el) => el.classList.add('in'));
-    booker?.render();
-    watchVideos();
-    ScrollTrigger.refresh();
-  });
-
-  // data + booking
   store = await connectStore();
-  initPoints();
-  bump(90);
-  booker = createBooker($('#booker'), store, getLang, $('#modal'));
-  admin = createAdmin($('#admin'), store, () => { history.replaceState(null, '', location.pathname + location.search); admin.close(); });
-  const route = () => { if (location.hash === '#admin') admin.open(); };
-  window.addEventListener('hashchange', route);
-  route();
+  applyLang(); placeHero();
+  booker = createBooker($('#booker'), store, getLang, $('#modal'), () => times?.clear());
+  times = createTimetable({ bed: $('#bed'), panel: $('#pick'), days: $('#daybar'), store, getLang, scene, onBook: (sel) => booker.quick($('#quick'), sel) });
+  $('.demo').hidden = !(store.kind === 'local' && CLUB.demoBusy);
+  admin = createAdmin($('#admin'), store, () => { history.replaceState(null, '', location.pathname + location.search); admin.close(); lenis?.start(); story(scrollY); times.reload(); });
 
-  // reveal site
-  await Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 2500))]);
-  bump(100);
-  setTimeout(() => {
-    clearInterval(pctTimer); pctEl.textContent = '100';
-    $('#loader').classList.add('done');
-    animateHeadings(true);
-    if (!reduced) gsap.from('.hero .lead, .hero .cta-row, .hero .eyebrow', { opacity: 0, y: 24, duration: 1.2, ease: 'expo.out', stagger: 0.1, delay: 0.5 });
-    ScrollTrigger.refresh();
-  }, reduced ? 50 : 450);
+  const nav = initNav(), story = initStory();
+  const onScroll = () => nav(scrollY, story(scrollY));
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  scene?.on({ frame: (s) => times.follow(s), pluck: playPluck, hit: playHit });
+  // one master loop for scroll and 3D
+  gsap.ticker.add((t) => { lenis?.raf(t * 1000); scene?.tick(t); });
+
+  let raf = 0;
+  addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { root.classList.toggle('portrait', innerWidth < innerHeight); scene?.resize(); placeHero(); times.resize(); onScroll(); }); });
+  if (scene) {
+    addEventListener('pointermove', (e) => scene.pointer(e.clientX, e.clientY), { passive: true });
+    addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') { scene.leave(); scene.pointer(e.clientX, e.clientY); } }, { passive: true });
+    addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') scene.leave(); }, { passive: true }); document.addEventListener('pointerleave', () => scene.leave());
+    // On phones the browser takes the touch for scrolling, so follow the finger through touchmove as well. Never blocks the scroll.
+    addEventListener('touchmove', (e) => { const p = e.touches[0]; scene.pointer(p.clientX, p.clientY); }, { passive: true }); addEventListener('touchend', () => scene.leave(), { passive: true });
+  }
+  $('#tension').addEventListener('input', (e) => { scene?.setTension(+e.target.value); sayTension(); });
+  $('#tension').addEventListener('change', () => scene?.dropBall());
+  $('#drop').addEventListener('click', () => scene?.dropBall());
+  $$('.sound').forEach((b) => b.addEventListener('click', () => { soundOn = toggleSound(); $$('.sound').forEach((x) => { x.textContent = I18N[lang].hero[soundOn ? 'soundOff' : 'soundOn']; x.setAttribute('aria-pressed', String(soundOn)); }); if (soundOn) for (const i of [6, 9, 12]) setTimeout(() => scene?.pluck(i, 0.8), i * 22); }));
+  $('#lang').addEventListener('click', () => { lang = lang === 'th' ? 'en' : 'th'; try { localStorage.setItem('oncourt:lang', lang); } catch {} applyLang(); });
+  initLightbox(); initPoints();
+
+  const route = () => { if (location.hash === '#admin') { lenis?.stop(); admin.open(); scene?.setVisible(false); } };
+  addEventListener('hashchange', route); route();
+  if (location.hash.length > 1 && location.hash !== '#admin' && $(location.hash)) requestAnimationFrame(() => { const el = $(location.hash); scrollTo(0, el.offsetTop); onScroll(); });
+
+  scene?.tick(gsap.ticker.time); $('#loader').classList.add('done'); root.classList.add('ready');
+  if (scrollY < 40) scene?.intro();
 }
-
 boot();

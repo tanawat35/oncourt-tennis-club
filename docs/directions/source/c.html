@@ -1,0 +1,16 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><title>loading</title><link rel="stylesheet" href="base.css">
+<style>@font-face{font-family:Anu;font-weight:600;src:url(fonts/anuphan-thai-600-normal.woff2);unicode-range:U+0E01-0E5B}@font-face{font-family:Anu;font-weight:600;src:url(fonts/anuphan-latin-600-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Anu;font-weight:400;src:url(fonts/anuphan-thai-400-normal.woff2);unicode-range:U+0E01-0E5B}@font-face{font-family:Anu;font-weight:400;src:url(fonts/anuphan-latin-400-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
+body{font-family:Anu,sans-serif;color:#fff;background:#23104a}.p{position:absolute}.bgi{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+h1{margin:0;font-size:60px;line-height:1.3;font-weight:600}.btn{display:inline-block;background:#fff;color:#2c1560;font-weight:600;font-size:18px;padding:16px 26px}
+.ph{position:absolute;bottom:26px;translate:-50% 0;font-size:16px;text-align:center;white-space:nowrap}.ph.on{font-weight:600;font-size:18px}
+</style><div id="r"></div><script>
+const hold=location.search.includes('2');
+const hdr=`<div class="p" style="left:44px;right:44px;top:30px;display:flex;gap:34px;align-items:center;font-size:16px"><img src="../../../public/media/logo.webp" style="width:54px;height:54px;border-radius:50%"><a>เรียนกับโค้ช</a><a>ผลงานลูกศิษย์</a><a>ร้านและขึ้นเอ็น</a><a>แต้มสะสม</a><span style="margin-left:auto">091-024-5124</span><a>EN</a></div>`;
+const X=[430,700,905,1140,1375,1600].map(x=>(x-96)/1728*1440),N=['ตั้งท่า','หันไหล่','ลดหัวไม้','ส่งผ่านลูก','พาดบ่า','กลับที่'];
+r.innerHTML=hold?`<img class="bgi" src="c/hold.jpg"><div class="p" style="left:0;right:0;bottom:0;height:190px;background:linear-gradient(#1d0d3f00,#1d0d3fe0 62%)"></div>`+hdr+`<svg class="p" style="inset:0" width="1440" height="900" fill="none" stroke="#fff" stroke-width="2"><g id="ln"></g></svg>
+<div class="p" style="right:56px;top:176px;width:400px"><h1 style="font-size:46px">ลดหัวไม้<br>ให้ต่ำกว่าลูก</h1><p style="font-size:18px;line-height:1.75;margin:16px 0 0">เข่างอลงก่อน แล้วแรงจากขาจะยกไม้ขึ้นผ่านลูกเอง คนที่ตีติดเน็ตบ่อยมักข้ามจังหวะนี้</p><p style="font-size:15px;margin:10px 0 28px">ตัวอย่างคำสอน รอโค้ชมาร์คตรวจ</p><a class="btn">จองเรียนจังหวะนี้กับโค้ช</a></div>
+<div class="p" style="left:44px;right:44px;bottom:30px;display:flex;justify-content:space-between;font-size:16px;border-top:2px solid #ffffff66;padding-top:14px">${N.map((n,i)=>`<span style="${i===2?'font-weight:600;font-size:18px':''}">${n}</span>`).join('')}</div>`
+:`<img class="bgi" src="c/strobe.jpg">`+hdr+`<div class="p" style="left:44px;top:118px;width:900px"><h1>เรียนเทนนิสทีละจังหวะ<br>กับโค้ช ITF ในอุตรดิตถ์</h1></div><div class="p" style="right:44px;top:138px;width:300px;text-align:right"><p style="font-size:17px;line-height:1.7;margin:0 0 20px">สนามในร่มแห่งเดียวในจังหวัด<br>ฝนตกก็ยังเรียนได้</p><a class="btn">จองเรียน</a> <a class="btn" style="background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff">จองคอร์ต</a></div>`+N.map((n,i)=>`<div class="ph ${i===3?'on':''}" style="left:${[240,483,628,865,1122,1280][i]}px;top:${[350,364,404,396,380,342][i]}px;bottom:auto">${n}</div>`).join('');
+Promise.all([...document.images].map(i=>i.decode())).then(()=>document.fonts.ready).then(()=>document.title='done');
+</script></html>
