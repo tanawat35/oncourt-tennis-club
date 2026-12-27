@@ -147,7 +147,8 @@ export function createScene(canvas, { mobile, reduced }) {
     const nar = clamp(1.6 - a, 0, 0.6) * 1.5;
     const low = portrait ? pose(L2W(0.6, -6.8, 2), L2W(0.05, -0.3, H < 720 ? -1.15 : -0.8), n3, 36) : pose(L2W(-1.1 - nar, -4.1, 2.1), L2W(-1.0 - nar, 0.1, 0.36), n3, 30);
     // 3 empty court for the booking form
-    const calm = portrait ? pose(new THREE.Vector3(-7, 17, 2.7), new THREE.Vector3(-7, 0, 0.4), Y, 30) : pose(new THREE.Vector3(-5.5, 17, 4.5), new THREE.Vector3(-5.5, 0, 2.2), Y, 30);
+    const calmX = -6.3 - Math.max(0, W / H - 1.6) * 4.6; // keeps the racquet clear of the phone number on wide, short screens
+    const calm = portrait ? pose(new THREE.Vector3(-7, 17, 2.7), new THREE.Vector3(-7, 0, 0.4), Y, 30) : pose(new THREE.Vector3(calmX, 17, 4.5), new THREE.Vector3(calmX, 0, 2.2), Y, 30);
     stops = [hero, bed, low, calm];
     dirty = true;
   }
