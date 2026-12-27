@@ -85,7 +85,7 @@ export function createTimetable({ bed, panel, days: dayBar, store, getLang, scen
     const t = T(), s = st.sel;
     panel.innerHTML = s
       ? `<p class="pick"><b>${esc(dayName(keyDate(s.date)))} ${pad(s.hour)}:00–${pad(s.hour + 1)}:00</b><br>${esc(name(s.court))} · ${money(courtPrice(s.hour, 1))} ${esc(t.baht)} <small>${esc(t.sample)}</small></p><button class="btn" type="button" data-go>${esc(t.book)}</button>`
-      : `<p class="pick none">${esc(t.pick)}</p>`;
+      : `<p class="pick none">${esc(t.pick)}${geo.mode === 'day' && !geo.side && store.kind === 'local' && CLUB.demoBusy ? `<br><small>${esc(t.demo)}</small>` : ''}</p>`;
   }
 
   async function load() {
