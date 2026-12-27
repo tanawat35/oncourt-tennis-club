@@ -54,4 +54,12 @@ for (const [w, h] of [[360, 640], [390, 844], [768, 1024], [1024, 768], [1280, 7
 { const p = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }); await to(p, '#times'); await p.locator('.slot.free').first().click(); ok('reduced motion: booking works', await p.locator('.slot.on').count() === 1); await shot(p, 'reduced'); await p.context().close(); }
 await b.close();
 { const b2 = await chromium.launch({ args: ['--disable-gpu', '--disable-3d-apis', '--disable-software-rasterizer'] }); for (const [w, h] of [[1440, 900], [390, 844]]) { const p = await b2.newPage({ viewport: { width: w, height: h } }); await p.goto(url); await p.waitForFunction(() => document.documentElement.classList.contains('ready')); await p.waitForTimeout(800); const none = await p.evaluate(() => document.documentElement.classList.contains('no-gl')); await shot(p, `nogl-${w}-0`); await to(p, '#times'); await p.locator('.slot.free').first().click(); ok(`no WebGL ${w}: still picture and booking`, none && await p.locator('.slot.on').count() === 1); await shot(p, `nogl-${w}-1`); await p.close(); } await b2.close(); }
+// 5 files that fail to arrive must not leave the visitor on the loading screen
+const b5 = await chromium.launch({ args });
+for (const [name, re] of [['one font fails', /bai-jamjuree-latin-600/], ['all fonts fail', /woff2/], ['floor light fails', /floor-light/]]) {
+  const c = await b5.newContext({ viewport: { width: 1366, height: 768 } }), p = await c.newPage(); await p.route(re, (r) => r.fulfill({ status: 503 })); await p.goto(url);
+  const opened = await p.waitForFunction(() => document.documentElement.classList.contains('ready') && getComputedStyle(document.querySelector('#loader')).opacity < 0.1, null, { timeout: 25000 }).then(() => true, () => false);
+  ok(`opens when ${name}`, opened); await p.waitForTimeout(1500); await shot(p, 'fail-' + name.replace(/ /g, '-')); await c.close();
+}
+await b5.close();
 ok('console clean', errs.length === 0, [...new Set(errs)].slice(0, 4).join(' | ')); console.log(bad ? `${bad} FAILED` : 'ALL PASS'); process.exit(bad ? 1 : 0);

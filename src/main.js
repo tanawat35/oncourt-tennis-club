@@ -188,7 +188,8 @@ function initTouch(fx) {
 // ── boot
 async function boot() {
   const root = document.documentElement;
-  await Promise.race([Promise.all(['500 40px Plex', '400 17px Plex', '600 17px Plex', '500 17px Jamjuree', '600 17px Jamjuree', 'italic 640 40px Zalando'].map((f) => document.fonts.load(f, 'กA1'))), new Promise((r) => setTimeout(r, 3000))]);
+  await Promise.race([Promise.all(['500 40px Plex', '400 17px Plex', '600 17px Plex', '500 17px Jamjuree', '600 17px Jamjuree', 'italic 640 40px Zalando'].map((f) => document.fonts.load(f, 'กA1').catch(() => {}))), new Promise((r) => setTimeout(r, 3000))]);
+  let painted = [...document.fonts].some((f) => /Zalando/.test(f.family) && f.status === 'loaded');
   try { scene = createScene($('#gl'), { mobile, reduced }); } catch (e) { console.info('WebGL unavailable, using the still picture'); }
   root.classList.add(scene ? 'gl' : 'no-gl'); root.style.setProperty('--still', `url("${new URL(M('hero-still.webp'), document.baseURI)}")`); root.style.setProperty('--still-p', `url("${new URL(M('hero-still-phone.webp'), document.baseURI)}")`); root.classList.toggle('portrait', innerWidth < innerHeight);
   if (!reduced) { lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 0.95 }); gsap.ticker.lagSmoothing(0); }
@@ -233,6 +234,8 @@ async function boot() {
 
   scene?.tick(gsap.ticker.time); $('#loader').classList.add('done'); root.classList.add('ready');
   scene?.hit(true);
+  document.fonts.addEventListener?.('loadingdone', () => { if (!painted && document.fonts.check('italic 640 40px Zalando')) { painted = true; scene?.setHeadline(['ON', 'COURT', 'TENNIS CLUB']); } }); // a late font: paint the name again
   if (import.meta.env.DEV) window.__scene = scene;
 }
-boot();
+// If anything fails while opening, never leave the visitor on the loading screen.
+boot().catch((e) => { console.error(e); const r = document.documentElement; r.classList.remove('gl'); r.classList.add('no-gl', 'ready'); $('#loader').classList.add('done'); });

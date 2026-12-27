@@ -47,7 +47,9 @@ export function createScene(canvas, { mobile, reduced }) {
   const hemi = new THREE.HemisphereLight(new THREE.Color(0.55, 0.68, 1), new THREE.Color(0.02, 0.12, 0.5), 0.55); scene.add(sun, sun.target, hemi);
 
   // ── floor: paint, baked light, analytic ball shadow
-  const light = new THREE.TextureLoader().load(floorLight, () => { dirty = true; }); light.anisotropy = aniso; light.colorSpace = THREE.NoColorSpace;
+  // plain light until the baked one arrives; two more tries if the server drops it
+  const light = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); light.needsUpdate = true;
+  const loadLight = (n) => new THREE.TextureLoader().load(floorLight, (t) => { t.anisotropy = aniso; t.colorSpace = THREE.NoColorSpace; fu.tLight.value = t; dirty = true; }, undefined, () => { if (n) setTimeout(() => loadLight(n - 1), 1500); });
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
   const fu = {
     base: { value: new THREE.Color('#0b3fd6') }, paint: { value: new THREE.Color('#f3f3ee') }, felt: { value: new THREE.Color('#d6ea1e') }, tGrain: { value: grainTexture(aniso) }, tLight: { value: light }, tText: { value: blank },
@@ -55,6 +57,7 @@ export function createScene(canvas, { mobile, reduced }) {
     open: { value: new THREE.Vector3(...OPEN) }, shade: { value: new THREE.Vector3(...SHADE) }, ballP: { value: new THREE.Vector4(0, 5, 0, R2) }, kd: { value: kd }, base2: { value: new THREE.Color('#dc2f06') }, tilt: { value: 0.2 }, slat: { value: new THREE.Vector4(0.42, 0.91, 0.5, 0) }, time: { value: 0 },
     textA: { value: 1 }, shadowK: { value: 1 }, lineA: { value: 1 },
   };
+  loadLight(2);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.ShaderMaterial({
     uniforms: fu,
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
@@ -158,7 +161,7 @@ export function createScene(canvas, { mobile, reduced }) {
     if (!headline.length) { fu.tText.value = blank; dirty = true; return; }
     const o = portrait ? { x: 0.35, z: 2.92, w: 5.2, h: 3, px: 300, wide: 4.35, x0: 0.2, y0: 0.98 } : { x: -7.3, z: -3.9, w: 7.6, h: 3.9, px: 270, wide: 6.15, x0: 0.3, y0: 1.36 };
     const c = document.createElement('canvas'); c.width = o.w * o.px; c.height = o.h * o.px; const g = c.getContext('2d'); g.scale(o.px, o.px); g.fillStyle = '#fff';
-    const font = (px, w) => { g.font = `italic ${w} ${px}px Zalando`; g.letterSpacing = `${-0.02 * px}px`; };
+    const font = (px, w) => { g.font = `italic ${w} ${px}px Zalando, 'Arial Black', Arial, sans-serif`; g.letterSpacing = `${-0.02 * px}px`; };
     font(1, 640); const size = o.wide / g.measureText(headline[1]).width, cap = size * 0.7, lh = size * 0.93;
     font(size, 640); g.fillText(headline[0], o.x0, o.y0); g.fillText(headline[1], o.x0, o.y0 + lh); const on = g.measureText(headline[0]).width;
     font(size * 0.3, 560); g.fillText(headline[2], o.x0 + size * 0.02, o.y0 + lh + size * 0.44);
