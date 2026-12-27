@@ -2,6 +2,7 @@
 import { CLUB, PROGRAMS, PLANS, LEVELS, I18N } from './content.js';
 import { dateKey, pad, courtPrice, lessonPrice, planPrice, earnFor } from './store.js';
 import { POINTS } from './content.js';
+import { LINE_CALL } from './fx.js';
 import { promptpayQR } from './promptpay.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -230,7 +231,7 @@ export function createBooker(root, store, getLang, modal, onBooked) {
         try { const src = await promptpayQR(CLUB.promptpay, rec.price); pay = `<p class="lbl" style="margin-top:18px">${esc(t.payTitle)} · ${money(rec.price)} ฿</p><img class="qr" src="${src}" alt="PromptPay QR ${money(rec.price)} THB">`; } catch {}
       } else pay = `<p class="fine">${esc(t.payAtClub)}</p>`;
     }
-    modal.innerHTML = `<div class="modal-in">
+    modal.innerHTML = `<div class="modal-in">${LINE_CALL}
       <h3 id="modal-title" class="h2">${esc(kind === 'member' ? t.successMember : t.successTitle)}</h3>
       <p class="fine">${esc(kind === 'member' ? t.memberNo : t.ref)}</p>
       <div class="ref" lang="en">${esc(kind === 'member' ? rec.memberNo : rec.ref)}</div>

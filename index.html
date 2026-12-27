@@ -6,7 +6,7 @@
 <title>On Court อุตรดิตถ์ | จองคอร์ตเทนนิสในร่ม เรียนกับโค้ชมาร์ค</title>
 <meta name="claude:search" content="Website of On Court Tennis Club, an indoor tennis court in Uttaradit, Thailand. Visitors see free court times in the gaps between racquet strings, book a court or a lesson, join the club and check points. Blue court, giant 3D racquet and yellow ball, scroll story, Thai and English.">
 <meta name="description" content="สนามเทนนิสในร่มแห่งเดียวในอุตรดิตถ์ ดูเวลาว่างและจองคอร์ตออนไลน์ เรียนกับโค้ชมาร์ค ITF Level 1 โทร 091-024-5124">
-<meta name="theme-color" content="#3a60b4">
+<meta name="theme-color" content="#0b46d8">
 <meta property="og:type" content="website">
 <meta property="og:title" content="On Court Tennis Club อุตรดิตถ์">
 <meta property="og:image" content="%VITE_MEDIA%og.jpg">
@@ -47,7 +47,7 @@
     <div class="online">
       <span data-i18n="hero.coach">โค้ชมาร์ค ITF Level 1</span>
       <a href="tel:0910245124"><span data-i18n="hero.call">โทร</span> 091-024-5124</a>
-      <span class="hint" data-i18n="hero.hint">ลากผ่านเส้นเอ็นเพื่อดีด</span>
+      <button type="button" class="hint" id="hit" data-i18n="hero.hint">ตีลูกอีกครั้ง</button>
       <button type="button" class="sound" aria-pressed="false">เปิดเสียง</button>
     </div>
   </section>
@@ -77,7 +77,7 @@
         <h2 id="strings-title" class="h2" data-i18n="strings.title"></h2>
         <p class="body" data-i18n="strings.body"></p>
         <label class="tension" for="tension"><span data-i18n="strings.label"></span> <output id="tension-out" for="tension">52</output></label>
-        <input id="tension" type="range" min="45" max="65" step="1" value="52">
+        <div class="slide"><svg class="track" viewBox="0 0 400 44" preserveAspectRatio="none" aria-hidden="true"><path fill="none" stroke="#f3f3ee" stroke-width="4" vector-effect="non-scaling-stroke"/></svg><input id="tension" type="range" min="45" max="65" step="1" value="52"></div>
         <p class="body say" id="tension-say" aria-live="polite"></p>
         <div class="row"><button class="btn" id="drop" type="button" data-i18n="strings.drop"></button><button type="button" class="sound lnk" aria-pressed="false">เปิดเสียง</button></div>
       </div>

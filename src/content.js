@@ -140,7 +140,7 @@ export const I18N = {
     hero: {
       lines: ['เรียนเทนนิส', 'ในสนามในร่ม', 'แห่งเดียวในอุตรดิตถ์'],
       ctaBook: 'ดูเวลาว่างและจองคอร์ต', ctaLesson: 'จองเรียนกับโค้ชมาร์ค',
-      coach: 'โค้ชมาร์ค ITF Level 1', call: 'โทร', hint: 'ลากผ่านเส้นเอ็นเพื่อดีด', soundOn: 'เปิดเสียง', soundOff: 'ปิดเสียง',
+      coach: 'โค้ชมาร์ค ITF Level 1', call: 'โทร', hint: 'ตีลูกอีกครั้ง', soundOn: 'เปิดเสียง', soundOff: 'ปิดเสียง',
     },
     times: {
       title: 'ช่องระหว่างเส้นเอ็น<br>คือเวลาว่าง',
@@ -238,7 +238,7 @@ export const I18N = {
     hero: {
       lines: ['Learn tennis on', 'the only indoor court', 'in Uttaradit'],
       ctaBook: 'See free times and book', ctaLesson: 'Book a lesson with Coach Mark',
-      coach: 'Coach Mark, ITF Level 1', call: 'Call', hint: 'Drag across the strings', soundOn: 'Sound on', soundOff: 'Sound off',
+      coach: 'Coach Mark, ITF Level 1', call: 'Call', hint: 'Hit it again', soundOn: 'Sound on', soundOff: 'Sound off',
     },
     times: {
       title: 'The gaps between<br>the strings are free times',

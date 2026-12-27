@@ -22,7 +22,16 @@ function grainTexture(aniso) {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t;
 }
 
-export function createScene(canvas, { mobile, reduced, mood = null }) {
+// Two colours only, the real ones: blue court, red surround, divided by painted lines. Scrolling drives the lines across the floor:
+// a red band sweeps past on the way to the timetable (blue again, so a dark gap is easy to read), then red floods the string scene.
+const LOOKS = [
+  { slat: 0.34, sun: '#fff1dc', bounce: [0.03, 0.12, 0.7], bg: '#0b46d8' },
+  { slat: 0, sun: '#fff1dc', bounce: [0.03, 0.12, 0.7], bg: '#0b46d8' },
+  { slat: 0.5, sun: '#ffe0b8', bounce: [0.9, 0.2, 0.05], bg: '#d63a0c' },
+  { slat: 0.3, sun: '#fff1dc', bounce: [0.03, 0.12, 0.7], bg: '#0b46d8' },
+].map((l) => ({ ...l, sun: new THREE.Color(l.sun), bounce: new THREE.Color(...l.bounce), bg: new THREE.Color(l.bg) }));
+
+export function createScene(canvas, { mobile, reduced }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 0.98;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -33,27 +42,27 @@ export function createScene(canvas, { mobile, reduced, mood = null }) {
 
   // ── light
   const T = new THREE.Vector3(3.8, 1.6, 0.4), kd = new THREE.Vector3(...KEY.dir).normalize();
-  const sun = new THREE.DirectionalLight(mood?.sun || KEY.color, KEY.intensity * (mood?.sunK ?? 1)); sun.position.copy(T).addScaledVector(kd, 14); sun.target.position.copy(T); sun.castShadow = true;
+  const sun = new THREE.DirectionalLight(KEY.color, KEY.intensity); sun.position.copy(T).addScaledVector(kd, 14); sun.target.position.copy(T); sun.castShadow = true;
   sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048); { const c = sun.shadow.camera; c.left = c.bottom = -5.5; c.right = c.top = 5.5; c.near = 1; c.far = 32; } sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
-  scene.add(sun, sun.target, new THREE.HemisphereLight(new THREE.Color(...(mood?.sky || [0.55, 0.68, 1])), new THREE.Color(...(mood?.bounce || [0.02, 0.12, 0.5])), mood?.hemi ?? 0.55));
+  const hemi = new THREE.HemisphereLight(new THREE.Color(0.55, 0.68, 1), new THREE.Color(0.02, 0.12, 0.5), 0.55); scene.add(sun, sun.target, hemi);
 
   // ── floor: paint, baked light, analytic ball shadow
   const light = new THREE.TextureLoader().load(floorLight, () => { dirty = true; }); light.anisotropy = aniso; light.colorSpace = THREE.NoColorSpace;
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
   const fu = {
-    base: { value: new THREE.Color(mood?.in || '#1b4da8') }, paint: { value: new THREE.Color('#f3f3ee') }, tGrain: { value: grainTexture(aniso) }, tLight: { value: light }, tText: { value: blank },
-    lightRect: { value: new THREE.Vector4(LIGHT_RECT.x, LIGHT_RECT.z, LIGHT_RECT.w, LIGHT_RECT.h) }, textRect: { value: new THREE.Vector4(0, 0, 1, 1) }, line: { value: new THREE.Vector2(3.32, 3.84) },
-    open: { value: new THREE.Vector3(...OPEN) }, shade: { value: new THREE.Vector3(...SHADE) }, ballP: { value: new THREE.Vector4(0, 5, 0, R2) }, kd: { value: kd }, base2: { value: new THREE.Color(mood?.out || '#1b4da8') }, tilt: { value: mood?.tilt || 0 }, amb: { value: new THREE.Vector3(...(mood?.amb || [0, 0, 0])) }, keyC: { value: new THREE.Vector3(...(mood?.key || [1, 1, 1])) }, spA: { value: new THREE.Vector4(...(mood?.spA || [0, 0, 1, 0])) }, spB: { value: new THREE.Vector4(...(mood?.spB || [0, 0, 1, 0])) }, spAc: { value: new THREE.Vector3(...(mood?.spAc || [0, 0, 0])) }, spBc: { value: new THREE.Vector3(...(mood?.spBc || [0, 0, 0])) }, slat: { value: new THREE.Vector4(...(mood?.slat || [1, 0, 1, 0])) }, time: { value: 0 }, moody: { value: mood ? 1 : 0 },
+    base: { value: new THREE.Color('#0b3fd6') }, paint: { value: new THREE.Color('#f3f3ee') }, tGrain: { value: grainTexture(aniso) }, tLight: { value: light }, tText: { value: blank },
+    lightRect: { value: new THREE.Vector4(LIGHT_RECT.x, LIGHT_RECT.z, LIGHT_RECT.w, LIGHT_RECT.h) }, textRect: { value: new THREE.Vector4(0, 0, 1, 1) }, line: { value: new THREE.Vector4(3.32, 3.84, 400, 401) },
+    open: { value: new THREE.Vector3(...OPEN) }, shade: { value: new THREE.Vector3(...SHADE) }, ballP: { value: new THREE.Vector4(0, 5, 0, R2) }, kd: { value: kd }, base2: { value: new THREE.Color('#dc2f06') }, tilt: { value: 0.2 }, slat: { value: new THREE.Vector4(0.42, 0.91, 0.5, 0) }, time: { value: 0 },
     textA: { value: 1 }, shadowK: { value: 1 }, lineA: { value: 1 },
   };
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.ShaderMaterial({
     uniforms: fu,
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: `varying vec3 w; uniform vec3 base, paint, open, shade, kd; uniform sampler2D tGrain, tLight, tText; uniform vec4 lightRect, textRect, ballP; uniform vec2 line; uniform float textA, shadowK, lineA, tilt, time, moody; uniform vec3 base2, amb, keyC, spAc, spBc; uniform vec4 spA, spB, slat;
+    fragmentShader: `varying vec3 w; uniform vec3 base, paint, open, shade, kd; uniform sampler2D tGrain, tLight, tText; uniform vec4 lightRect, textRect, ballP; uniform vec4 line; uniform float textA, shadowK, lineA, tilt, time; uniform vec3 base2; uniform vec4 slat;
       void main(){
         float g = texture2D(tGrain, w.xz * .25).r * 2.; float g2 = texture2D(tGrain, w.zx * .071 + .3).r * 2.;
-        float lz = w.z * cos(tilt) + w.x * sin(tilt); vec3 col = mix(base, base2, smoothstep(line.y - .02, line.y + .02, lz)) * mix(1., g, .9) * mix(1., g2, .35);
-        float fw = fwidth(lz); float ln = lineA * smoothstep(line.x - fw, line.x + fw, lz) * (1. - smoothstep(line.y - fw, line.y + fw, lz));
+        float lz = w.z * cos(tilt) + w.x * sin(tilt); vec3 col = mix(base, base2, smoothstep(line.y - .02, line.y + .02, lz) * (1. - smoothstep(line.z - .02, line.z + .02, lz))) * mix(1., g, .9) * mix(1., g2, .35);
+        float fw = fwidth(lz); float ln = lineA * max(smoothstep(line.x - fw, line.x + fw, lz) * (1. - smoothstep(line.y - fw, line.y + fw, lz)), smoothstep(line.z - fw, line.z + fw, lz) * (1. - smoothstep(line.w - fw, line.w + fw, lz)));
         vec2 tu = (w.xz - textRect.xy) / textRect.zw; float tx = all(greaterThan(tu, vec2(0.))) && all(lessThan(tu, vec2(1.))) ? texture2D(tText, vec2(tu.x, 1. - tu.y)).a : 0.;
         col = mix(col, paint * mix(1., g, .22), max(ln, tx * textA) * .985);
         vec2 lu = (w.xz - lightRect.xy) / lightRect.zw; vec3 L = vec3(1.);
@@ -63,11 +72,9 @@ export function createScene(canvas, { mobile, reduced, mood = null }) {
         L = mix(min(L, shade), L, lit);
         float q = dot(v, v); L *= 1. - .32 * clamp(ballP.w * ballP.w / q, 0., 1.) * clamp(v.y / sqrt(q), 0., 1.);
         float pm = max(ln, tx * textA); vec3 sheen = vec3(.029, .040, .105) * mix(vec3(.2, .62, .8), vec3(1.), L.g) * (1. - .55 * pm);
-        float sl = 1.; if (slat.w > 0.) { float q2 = dot(w.xz, slat.xy) * slat.z + time * .05; float f = abs(fract(q2) - .5) * 2.; float f2 = abs(fract(q2 * .37 + .2) - .5) * 2.; sl = mix(1., smoothstep(.34, .46, f) * mix(.75, 1., smoothstep(.2, .3, f2)), slat.w); }
-        vec3 key = keyC * mix(vec3(sl), vec3(1.), max(ln, tx) * .62); vec3 sp = vec3(0.);
-        if (spA.w > 0.) { float a = length(w.xz - spA.xy) / spA.z; sp += spAc * (1. - smoothstep(.93, 1., a)) * (1.15 - a * .35); }
-        if (spB.w > 0.) { float a = length(w.xz - spB.xy) / spB.z; sp += spBc * (1. - smoothstep(.93, 1., a)) * (1.15 - a * .35); }
-        gl_FragColor = vec4(col * L * open * (key + sp) + col * amb + mix(sheen, col * .13, moody) * min(vec3(1.), key + sp + amb), 1.);
+        float sl = 1.; if (slat.w > 0.) { float q2 = dot(w.xz, slat.xy) * slat.z + time * .05; float fq = fwidth(q2); float f = abs(fract(q2) - .5) * 2.; float f2 = abs(fract(q2 * .37 + .2) - .5) * 2.; sl = mix(1., smoothstep(.34, .46, f) * mix(.75, 1., smoothstep(.2, .3, f2)), slat.w * (1. - smoothstep(.02, .07, fq))); }
+        vec3 key = mix(vec3(sl), vec3(1.), max(ln, tx * textA) * .62);
+        gl_FragColor = vec4(col * L * open * key + col * .13 * key, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -98,7 +105,7 @@ export function createScene(canvas, { mobile, reduced, mood = null }) {
   const ball = makeBall(mobile ? 11000 : 20000); ball.scale.setScalar(POSE.scale); scene.add(ball);
 
   // ── the hit: streak behind the ball, felt and chalk thrown off the strings
-  const streak = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 24), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(mood?.trail || '#e6f53a') }, k: { value: 1 } },
+  const streak = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 24), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color('#f4ff4a') }, k: { value: 1 } },
     vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'varying vec2 u; uniform vec3 c; uniform float k; float h(float n){ return fract(sin(n * 127.1) * 43758.5); } void main(){ float x = abs(u.x - .5) * 2.; float l = floor(u.x * 46.); float r = h(l); float edge = smoothstep(1., .55, x / mix(.42, 1., u.y)); float a = edge * smoothstep(mix(0., .75, r), 1., u.y) * mix(.35, 1., h(l + 9.)); gl_FragColor = vec4(c, a * k); }' }));
   streak.visible = false; scene.add(streak);
@@ -107,7 +114,7 @@ export function createScene(canvas, { mobile, reduced, mood = null }) {
   const dm = new THREE.Object3D(), UP = new THREE.Vector3(0, 1, 0);
   const hide = () => { streak.visible = chips.visible = false; su.uRip.value.w = 0; };
   function hitFrame(t, from, to) { // t: seconds after contact
-    const has = t > 0 && t < 2.2; streak.visible = chips.visible = has; if (!has) return;
+    const has = t > 0 && t < 2.2; streak.visible = has && s < 0.03; chips.visible = has; if (!has) return;
     const dir = to.clone().sub(from), len = Math.min(dir.length(), 7.5); dir.normalize();
     const mid = to.clone().addScaledVector(dir, -len / 2), view = cam.position.clone().sub(mid).normalize(), side = new THREE.Vector3().crossVectors(dir, view).normalize(), nn = new THREE.Vector3().crossVectors(side, dir);
     streak.matrixAutoUpdate = false; streak.matrix.makeBasis(side.multiplyScalar(R2 * 1.95), dir.clone().multiplyScalar(len), nn).setPosition(mid); streak.matrixWorldNeedsUpdate = true;
@@ -130,7 +137,7 @@ export function createScene(canvas, { mobile, reduced, mood = null }) {
     // 0 first screen
     let hero;
     if (portrait) { const dz = H < 720 ? 0.55 : 0; hero = pose(new THREE.Vector3(2.95, 15.9, 4.3 + dz), new THREE.Vector3(2.95, 0, 1.8 + dz), Y, 42); } else {
-      const k = Math.max(1, 1.6 / a), ex = Math.max(0, (a - 1.78) * 2.2); hero = pose(new THREE.Vector3(ex * 0.5, 15.9 * k, 2.6 * k), new THREE.Vector3(ex * 0.5, 0, -0.1), Y, 30); if (mood?.cam) hero = pose(new THREE.Vector3(...mood.cam[0]), new THREE.Vector3(...mood.cam[1]), new THREE.Vector3(Math.sin(mood.roll || 0), 0, -Math.cos(mood.roll || 0)), mood.cam[2]);
+      const k = Math.max(1, 1.6 / a), ex = Math.max(0, (a - 1.78) * 2.2); hero = pose(new THREE.Vector3(ex * 0.5, 15.2 * k, 4.2 * k), new THREE.Vector3(ex * 0.5, 0, -0.1), Y, 31);
     }
     // 1 straight onto the strings: solve the camera from where the timetable wants its cells on screen
     const g = grid || { x0: -8.5 * DX, y0: 7.5 * DY, cols: 17, rows: 15, cell: H * 0.053, left: W * 0.085, top: H * 0.08 };
@@ -153,7 +160,7 @@ export function createScene(canvas, { mobile, reduced, mood = null }) {
     const wide = Math.max(...headline.map((l) => g.measureText(l).width)), room = (portrait ? 4.95 : 6.2) * o.px; if (wide > room) { size *= room / wide; g.font = `500 ${size * o.px}px Plex`; }
     headline.forEach((l, i) => g.fillText(l, 0.12 * o.px, (o.first + i * o.lh) * o.px));
     const t = new THREE.CanvasTexture(c); t.anisotropy = aniso; if (fu.tText.value !== blank) fu.tText.value.dispose();
-    fu.tText.value = t; fu.textRect.value.set(o.x, o.z, o.w, o.h); fu.line.value.set(portrait ? 200 : 3.32, portrait ? 201 : 3.84); dirty = true;
+    fu.tText.value = t; fu.textRect.value.set(o.x, o.z, o.w, o.h); dirty = true;
   }
 
   function resize() {
@@ -162,19 +169,41 @@ export function createScene(canvas, { mobile, reduced, mood = null }) {
     cam.aspect = W / H; const was = portrait; buildStops(); if (was !== portrait || fu.tText.value === blank) paintHeadline(); place(); return portrait;
   }
 
+  function setLook() {
+    const i = Math.min(2, Math.floor(s)), a = LOOKS[i], b = LOOKS[i + 1], t = clamp(s - i), q = i === 2 ? (t > 0.5 ? 1 : 0) : smooth(t);
+    sun.color.lerpColors(a.sun, b.sun, q); hemi.groundColor.lerpColors(a.bounce, b.bounce, q); scene.background.lerpColors(a.bg, b.bg, i === 1 ? smooth(clamp((t - 0.25) / 0.35)) : q);
+    fu.slat.value.w = lerp(a.slat, b.slat, i === 0 ? clamp(t * 1.6) : i === 1 ? clamp((t - 0.6) * 2.5) : q);
+    const start = portrait ? 9.6 : 3.75 + clamp(1.6 - W / H, 0, 0.6) * 5.5, far = -15; let y1, y2; // red lies between y1 and y2
+    if (s < 1) { const m = clamp((s - 0.03) / 0.75); y1 = lerp(start, far - 9, m); y2 = y1 + lerp(14, 8.5, clamp(m * 2)); } else if (s < 2.5) { const m = clamp((s - 1.12) / 0.6); y1 = -5000; y2 = lerp(far, 34, m * m) + 900 * m ** 14; } else { y1 = portrait ? 200 : 4.5; y2 = 400; }
+    fu.line.value.set(y1, y1 + 0.52, y2, y2 + 0.52); fu.time.value = clock;
+  }
+
+  // ── the opening shot, held in slow motion: ball drops in, hits, flies at the viewer and hangs there
+  const shot = { t: reduced ? 9 : -9, from: new THREE.Vector3() }, IN = 0.42, FLY = new THREE.Vector3(), spot = new THREE.Vector3();
+  function heroBall(out) {
+    if (portrait) FLY.set(-0.45, 5.4, 1.1); else FLY.set(-1.75, 5.5, 2.15);
+    const t = shot.t;
+    if (t < 0) { const k = clamp((t + IN) / IN), e = k * k; if (t < -IN) out.copy(shot.from); else out.lerpVectors(shot.from, P0, e); hide(); spin.set(0.9 - e, 0.5, 0.4 + e); su.uDent.value.set(PRESS.x, PRESS.y, PRESS.d * smooth(clamp((k - 0.86) / 0.14))); return; }
+    const e = 1 - Math.exp(-t * 5.2), hang = Math.min(t, 40);
+    out.copy(P0).addScaledVector(FLY, e); out.y += Math.sin(clock * 0.9) * 0.07 * e; out.x += Math.cos(clock * 0.7) * 0.05 * e;
+    spin.set(0.9 + e * 0.2 + hang * 0.05, 0.5 + hang * 0.035, 0.4 + e * 0.3); su.uDent.value.set(PRESS.x, PRESS.y, PRESS.d * Math.exp(-t * 20) * Math.cos(t * 60));
+    spot.copy(out); hitFrame(0.21 * (1 - Math.exp(-t * 9)) + hang * 0.0035 + clamp(s / 0.3) * 1.6, P0, spot);
+  }
+
   // ── where the ball is for a scroll position
-  const P0 = L2W(PRESS.x, PRESS.y, -PRESS.d + BALL_R + 0.012), P1 = L2W(2.2, -1.22); P1.y = R2 * 0.985; const P3 = new THREE.Vector3(-9.4, R2 * 0.985, 3.58);
-  let intro = 0, introV = 0;
+  const P0 = L2W(PRESS.x, PRESS.y, -PRESS.d + BALL_R + 0.012), P1 = L2W(2.24, -1.4); P1.y = R2 * 0.985; const P3 = new THREE.Vector3(-9.4, R2 * 0.985, 3.58);
+  let clock = 0, awake = 0;
   const was = new THREE.Vector3(); let lit = false;
   const bp = new THREE.Vector3(), spin = new THREE.Euler(0.5, 0.3, 1.1);
   function placeBall() {
-    let depth = 0;
-    if (mood && s < 0.05) { const to = P0.clone().add(new THREE.Vector3(...mood.fly)); hitFrame(mood.t, P0, to); bp.copy(to); spin.set(...(mood.spin || [0.9, 0.5, 0.4])); su.uDent.value.set(PRESS.x, PRESS.y, -0.05); } else if (s < 0.05) { bp.copy(P0).addScaledVector(n3, intro); depth = intro > 0 ? 0 : PRESS.d + press; bp.addScaledVector(n3, -press * POSE.scale); spin.set(0.5, 0.3, 1.1); su.uDent.value.set(PRESS.x, PRESS.y, depth); } else if (s <= 1.02) { hide();
-      const u = clamp((s - 0.05) / 0.9); depth = PRESS.d * Math.exp(-u * 16) * Math.cos(u * 58);
-      const a = Math.min(1, u / 0.8), b = clamp((u - 0.8) / 0.2);
-      bp.lerpVectors(P0, P1, Math.min(1, u / 0.97)); const base = lerp(P0.y, P1.y, a);
-      bp.y = u < 0.8 ? base + 4 * 5.2 * a * (1 - a) : P1.y + 4 * 0.55 * b * (1 - b);
-      spin.set(0.5 + u * 5, 0.3 + u * 1.4, 1.1 + u * 2); su.uDent.value.set(PRESS.x, PRESS.y, depth);
+    if (s < 1.02) {
+      heroBall(bp);
+      if (s > 0.01) {
+        const u = clamp((s - 0.01) / 0.94), a = Math.min(1, u / 0.8), b = clamp((u - 0.8) / 0.2), h = bp.clone();
+        if (u > 0.3) hide();
+        bp.lerpVectors(h, P1, smooth(Math.min(1, u / 0.97))); bp.y = u < 0.8 ? lerp(h.y, P1.y, a * a) + 4 * 1.5 * a * (1 - a) : P1.y + 4 * 0.55 * b * (1 - b);
+        spin.x += u * 5; spin.y += u * 1.4; spin.z += u * 2; su.uDent.value.z *= 1 - u;
+      }
     } else if (s < 2.5) { hide();
       const u = smooth(clamp((s - 1) / 0.85)), h = drop.on ? drop.h : HOVER.h;
       bp.lerpVectors(P1, L2W(HOVER.x, HOVER.y, BALL_R + h - drop.d), u); bp.y += Math.sin(u * Math.PI) * 1.2; spin.set(5.5 - u * 2, 1.7, 3.1 + drop.n * 0.4);
@@ -190,9 +219,9 @@ export function createScene(canvas, { mobile, reduced, mood = null }) {
     cam.position.lerpVectors(a.pos, b.pos, t); cam.quaternion.copy(qa.copy(a.q).slerp(b.q, t)); cam.fov = lerp(a.fov, b.fov, t);
     if (!reduced && !mobile) { const k = s < 1 ? 1 - smooth(clamp(s * 1.6)) : s > 1.4 && s < 2.4 ? 0.35 : 0; off.set(ptr.sx * 0.28 * k, -ptr.sy * 0.2 * k, 0).applyQuaternion(cam.quaternion); cam.position.add(off); }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    fu.lineA.value = 1 - smooth(clamp(1 - (Math.abs(s - 2) - 0.25) / 0.4));
-    fu.textA.value = 1 - smooth(clamp((s - 1.05) / 0.5)); if (mood?.slat) fu.slat.value.w = mood.slat[3] * (1 - smooth(clamp(1 - Math.abs(s - 1) / 0.55))); fu.shadowK.value = 1 - 0.8 * smooth(clamp(1 - Math.abs(s - 1) / 0.55)); // on the timetable a dark gap must only mean "taken"
-    placeBall();
+    fu.lineA.value = 1;
+    fu.textA.value = 1 - smooth(clamp((s - 1.05) / 0.5)); fu.shadowK.value = 1 - 0.8 * smooth(clamp(1 - Math.abs(s - 1) / 0.55)); // on the timetable a dark gap must only mean "taken"
+    setLook(); placeBall();
   }
 
   // ── strings
@@ -207,7 +236,7 @@ export function createScene(canvas, { mobile, reduced, mood = null }) {
   }
   let last = null;
   function pointer(x, y) {
-    ptr.x = (x / W) * 2 - 1; ptr.y = (y / H) * 2 - 1; if (!reduced && !mobile && s < 2.4) dirty = true;
+    awake = now; ptr.x = (x / W) * 2 - 1; ptr.y = (y / H) * 2 - 1; if (!reduced && !mobile && s < 2.4) dirty = true;
     const p = visible && toBed(x, y);
     if (p && last && inside(...p)) {
       const f = clamp(Math.hypot(p[0] - last[0], p[1] - last[1]) * 5, 0.45, 1);
@@ -235,7 +264,7 @@ export function createScene(canvas, { mobile, reduced, mood = null }) {
   }
 
   // Slow graphics cards: fewer pixels while things move, full sharpness as soon as they stop.
-  let moving = false, full = 1, ratio = 1, run = 1, slow = 0, busy = 0, lastMove = 0;
+  let moving = false, full = 1, ratio = 1, run = 1, slow = 0, busy = 0, lastMove = 0, lastBusy = 0;
   const setRatio = (r) => { if (Math.abs(r - ratio) < 0.01) return; ratio = r; renderer.setPixelRatio(r); };
   function pace(gap) {
     busy++;
@@ -246,18 +275,21 @@ export function createScene(canvas, { mobile, reduced, mood = null }) {
   function tick(time) {
     const dt = Math.min(0.05, Math.max(0.001, time - now)); now = time;
     if (!visible || document.hidden) return;
-    let live = false;
+    let live = false, soft = false;
     for (let i = 0; i < NS; i++) {
       const t = now - born[i], e = t < 1.6 ? amp[i] * Math.exp(-t * 3.4) : 0;
       if (e > 0.0004) { su.uAmp.value[i] = e * Math.cos(t * hz[i] * 6.283); live = true; } else su.uAmp.value[i] = 0;
     }
     if (Math.abs(press) > 0.0003 || Math.abs(pressV) > 0.002) { for (let i = 0; i < 10; i++) { pressV += (-420 * press - 9 * pressV) * dt / 10; press = clamp(press + pressV * dt / 10, -0.05, 0.05); } live = true; } else { press = 0; pressV = 0; }
-    if (intro > 0) { introV += 30 * dt; intro -= introV * dt; if (intro <= 0) { intro = 0; pressV = 1.5; onHit({ tension, v: 4 }); } live = true; }
+    if (shot.t < 6 && s < 1) { const was0 = shot.t < 0; shot.t += dt; if (was0 && shot.t >= 0) { for (let q = 5; q < 13; q++) { amp[q] = 0.02; born[q] = now; hz[q] = 15; amp[NM + q] = 0.02; born[NM + q] = now; hz[NM + q] = 15; } onHit({ tension, v: 5 }); } live = true; }
+    // slow drift of sun stripes and floodlights; stops by itself so a forgotten tab costs nothing
+    const drift = !reduced && run > 0.8 && (s < 0.7 || (s > 1.45 && s < 2.4) || s > 2.6) && now - awake < 25;
+    if (drift) { clock += dt; if (shot.t >= 6) shot.t += dt; if (now - lastMove > (mobile ? 0.045 : 0.03)) soft = true; }
     if (drop.on) { stepDrop(dt); live = true; }
     ptr.sx += (ptr.x - ptr.sx) * 0.06; ptr.sy += (ptr.y - ptr.sy) * 0.06;
     if (!reduced && !mobile && Math.abs(ptr.x - ptr.sx) + Math.abs(ptr.y - ptr.sy) > 0.002) live = true;
-    const more = live || moving; moving = live; if (!dirty && !more) { if (busy && time - lastMove > 0.2) { busy = 0; if (ratio !== full) { setRatio(full); renderer.render(scene, cam); } } return; } // one extra frame so everything ends at rest
-    if (dirty || live) { pace(time - lastMove); lastMove = time; } dirty = false; was.copy(bp); place(); if (!lit || was.distanceToSquared(bp) > 1e-7) { renderer.shadowMap.needsUpdate = true; lit = true; } renderer.render(scene, cam); onFrame(s);
+    const more = live || moving; moving = live; if (!dirty && !more && !soft) { if (busy && time - lastBusy > 0.2) { busy = 0; if (ratio !== full) { setRatio(full); renderer.render(scene, cam); } } return; } // one extra frame so everything ends at rest
+    if (dirty || live) { pace(time - lastMove); lastBusy = time; } lastMove = time; dirty = false; was.copy(bp); place(); if (!lit || was.distanceToSquared(bp) > 1e-7) { renderer.shadowMap.needsUpdate = true; lit = true; } renderer.render(scene, cam); onFrame(s);
   }
 
   const v = new THREE.Vector3();
@@ -267,11 +299,14 @@ export function createScene(canvas, { mobile, reduced, mood = null }) {
     resize, tick, pointer, dropBall, pluck,
     get portrait() { return portrait; }, get dropping() { return drop.on; }, renderer,
     leave() { last = null; ptr.x = ptr.y = 0; },
-    setStory(x) { if (Math.abs(x - s) > 1e-5) { s = x; dirty = true; } },
+    setStory(x) { if (Math.abs(x - s) > 1e-5) { s = x; dirty = true; awake = now; } },
     setVisible(b) { if (b && !visible) dirty = true; visible = b; },
     setHeadline(l) { headline = l; paintHeadline(); },
     setGrid(g) { grid = g; buildStops(); },
-    intro() { if (s < 0.05 && !reduced) { intro = 9; introV = 0; dirty = true; } },
+    /** Play the opening hit again: the ball comes back to the strings and is struck once more. */
+    hit(first) { if (s > 0.3 || reduced) return; awake = now; shot.from.copy(first ? P0.clone().addScaledVector(n3, 9) : bp); shot.t = -IN; dirty = true; },
+    onStrings(x, y) { const p = toBed(x, y); return !!p && inside(...p); },
+    onBall(x, y) { if (s > 0.2) return false; const c = toScreen(bp), e = toScreen(bp.clone().add(new THREE.Vector3(R2, 0, 0))); return Math.hypot(x - c[0], y - c[1]) < Math.abs(e[0] - c[0]) * 1.15; },
     setTension(t) { tension = t; },
     bedToScreen: (x, y) => toScreen(L2W(x, y)),
     /** Screen position of a floor point as seen from the first screen, whatever the scroll. */

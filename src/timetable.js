@@ -21,7 +21,7 @@ export function createTimetable({ bed, panel, days: dayBar, store, getLang, scen
   const hours = Array.from({ length: CLUB.closeHour - CLUB.openHour }, (_, i) => CLUB.openHour + i);
   const weeks = Math.max(1, Math.floor(CLUB.bookAheadDays / 7));
   const st = { week: 0, day: new Date().getHours() >= CLUB.closeHour - 1 ? 1 : 0, court: CLUB.courts[0].id, sel: null, occ: {}, loading: true, focus: 0 };
-  let geo = null;
+  let geo = null, onPick = () => {}, waveT = 0;
   const L = () => getLang(), T = () => I18N[L()].times, name = (id) => CLUB.courts.find((c) => c.id === id)[L()];
 
   function layout() {
@@ -59,14 +59,15 @@ export function createTimetable({ bed, panel, days: dayBar, store, getLang, scen
   function cell(d, court, h, i) {
     const key = dateKey(d), s = state(key, court, h), t = T(), on = st.sel && st.sel.date === key && st.sel.court === court && st.sel.hour === h;
     const label = `${dayName(d)} ${pad(h)}:00 ${name(court)} ${t[s]}${s === 'free' ? ` ${money(courtPrice(h, 1))} ${t.baht}` : ''}`;
-    return `<button type="button" role="gridcell" class="slot ${s}${on ? ' on' : ''}" data-d="${key}" data-c="${court}" data-h="${h}" data-i="${i}" tabindex="${i === st.focus ? 0 : -1}" ${s === 'free' ? '' : 'aria-disabled="true"'} aria-selected="${!!on}" aria-label="${esc(label)}"><span>${on || geo.mode === 'day' ? pad(h) + ':00' : ''}</span></button>`;
+    const per = geo.mode === 'week' ? hours.length : 4, wv = Math.round((i % per) * 14 + Math.floor(i / per) * 16);
+    return `<button type="button" role="gridcell" style="--w:${wv}ms" class="slot ${s}${on ? ' on' : ''}" data-d="${key}" data-c="${court}" data-h="${h}" data-i="${i}" tabindex="${i === st.focus ? 0 : -1}" ${s === 'free' ? '' : 'aria-disabled="true"'} aria-selected="${!!on}" aria-label="${esc(label)}"><span>${on || geo.mode === 'day' ? pad(h) + ':00' : ''}</span></button>`;
   }
 
   function renderBed() {
     const t = I18N[L()]; let html = '', i = 0;
     if (geo.mode === 'week') {
-      html += `<span class="lab"></span>${hours.map((h) => `<span class="lab hr" aria-hidden="true">${h}</span>`).join('')}`;
-      for (const d of shown()) CLUB.courts.forEach((c, k) => { html += `<span class="lab dy ${k ? 'b' : 'a'}" aria-hidden="true">${k ? d.getDate() : t.weekdays[d.getDay()]}</span>${hours.map((h) => cell(d, c.id, h, i++)).join('')}`; });
+      html += `<span class="lab"></span>${hours.map((h) => `<span class="lab hr" data-lh="${h}" aria-hidden="true">${h}</span>`).join('')}`;
+      for (const d of shown()) CLUB.courts.forEach((c, k) => { html += `<span class="lab dy ${k ? 'b' : 'a'}" data-ld="${dateKey(d)}" aria-hidden="true">${k ? d.getDate() : t.weekdays[d.getDay()]}</span>${hours.map((h) => cell(d, c.id, h, i++)).join('')}`; });
     } else for (const h of hours) html += cell(dayAt(st.day), st.court, h, i++);
     const keep = bed.contains(document.activeElement);
     bed.innerHTML = html; bed.setAttribute('aria-label', T().grid);
@@ -102,9 +103,14 @@ export function createTimetable({ bed, panel, days: dayBar, store, getLang, scen
     st.focus = +b.dataset.i;
     if (!b.classList.contains('free')) { renderBed(); return; }
     st.sel = { date: b.dataset.d, court: b.dataset.c, hour: +b.dataset.h };
-    scene?.pluck(8 + (st.sel.hour % 3), 0.7); scene?.pluck(18 + 9, 0.5);
+    const r = b.getBoundingClientRect(); onPick(r.x + r.width / 2, r.y + r.height / 2);
+    { const per = geo.mode === 'week' ? hours.length : 4, col = st.focus % per + (geo.mode === 'week' ? 1 : 7), row = Math.floor(st.focus / per); scene?.pluck(col, 1); scene?.pluck(col + 1, 1); const cr = geo.mode === 'week' ? 34 - row : 29 - row; scene?.pluck(Math.max(18, Math.min(37, cr)), 1); scene?.pluck(Math.max(18, Math.min(37, cr + 1)), 1); }
     renderBed(); renderPanel();
   });
+  // point at a gap and its hour and day light up
+  bed.addEventListener('pointerover', (e) => { const b = e.target.closest('.slot'); bed.querySelectorAll('.hot').forEach((x) => x.classList.remove('hot')); if (b) bed.querySelectorAll(`[data-lh="${b.dataset.h}"], [data-ld="${b.dataset.d}"]`).forEach((x) => x.classList.add('hot')); });
+  bed.addEventListener('pointerleave', () => bed.querySelectorAll('.hot').forEach((x) => x.classList.remove('hot')));
+  const wave = () => { bed.classList.remove('wave'); void bed.offsetWidth; bed.classList.add('wave'); clearTimeout(waveT); waveT = setTimeout(() => bed.classList.remove('wave'), 1100); };
   bed.addEventListener('keydown', (e) => {
     const per = geo.mode === 'week' ? hours.length : 4, n = bed.querySelectorAll('.slot').length, move = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: per, ArrowUp: -per }[e.key];
     if (!move) return; e.preventDefault();
@@ -116,7 +122,7 @@ export function createTimetable({ bed, panel, days: dayBar, store, getLang, scen
     if (b.dataset.week) st.week = +b.dataset.week;
     if (b.dataset.day) { st.day = +b.dataset.day; st.sel = null; }
     if (b.dataset.court) { st.court = b.dataset.court; st.sel = null; }
-    st.focus = 0; const sel = [...b.attributes].find((a) => /^data-/.test(a.name)); renderBars(); dayBar.querySelector(`[${sel.name}="${sel.value}"]`)?.focus({ preventScroll: true }); renderBed(); renderPanel(); load();
+    st.focus = 0; const sel = [...b.attributes].find((a) => /^data-/.test(a.name)); renderBars(); dayBar.querySelector(`[${sel.name}="${sel.value}"]`)?.focus({ preventScroll: true }); renderBed(); renderPanel(); load().then(wave);
   });
   panel.addEventListener('click', (e) => { if (e.target.closest('[data-go]') && st.sel) onBook({ ...st.sel }); });
 
@@ -124,7 +130,7 @@ export function createTimetable({ bed, panel, days: dayBar, store, getLang, scen
   let shownNow = null;
   function follow(s) {
     const a = Math.min(1, Math.max(0, (s - 0.72) / 0.2)) * (1 - Math.min(1, Math.max(0, (s - 1.06) / 0.2))), vis = a > 0.01;
-    if (vis !== shownNow) { shownNow = vis; bed.classList.toggle('show', vis); }
+    if (vis !== shownNow) { shownNow = vis; bed.classList.toggle('show', vis); if (vis) wave(); }
     if (!vis) return;
     bed.style.opacity = a; bed.style.pointerEvents = a > 0.9 ? 'auto' : 'none';
     if (Math.abs(s - 1) < 0.002) { bed.style.transform = `translate(${geo.left}px,${geo.top}px)`; return; }
@@ -134,5 +140,5 @@ export function createTimetable({ bed, panel, days: dayBar, store, getLang, scen
 
   layout(); render(); load();
   store.subscribe?.(load);
-  return { resize() { const m = geo.mode; layout(); if (m !== geo.mode) { st.sel = null; st.focus = 0; load(); } render(); }, render, reload: load, follow, clear() { st.sel = null; render(); load(); }, get geo() { return geo; } };
+  return { resize() { const m = geo.mode; layout(); if (m !== geo.mode) { st.sel = null; st.focus = 0; load(); } render(); }, render, reload: load, on(o) { if (o.pick) onPick = o.pick; }, follow, clear() { st.sel = null; render(); load(); }, get geo() { return geo; } };
 }

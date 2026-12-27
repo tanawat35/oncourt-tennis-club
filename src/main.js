@@ -6,6 +6,7 @@ import { connectStore, normPhone } from './store.js';
 import { createScene } from './scene.js';
 import { createTimetable } from './timetable.js';
 import { toggleSound, playPluck, playHit } from './sound.js';
+import { createFx, createTrackString } from './fx.js';
 import { createBooker } from './booking.js';
 import { createAdmin } from './admin.js';
 
@@ -20,14 +21,6 @@ document.documentElement.classList.add('js');
 let lang = 'th', soundOn = false, scene = null, times = null, booker, admin, lenis = null;
 try { lang = localStorage.getItem('oncourt:lang') === 'en' ? 'en' : 'th'; } catch {}
 const getLang = () => lang;
-const FLY = { tilt: 0.2, fly: [-1.75, 5.5, 2.15], t: 0.2, cam: [[0, 15.2, 4.2], [0, 0, -0.1], 31] };
-const MOODS = {
-  1: { ...FLY, in: '#0b3fd6', css: '#0b46d8', out: '#e8310f', trail: '#f0ff3c', bounce: [0.03, 0.12, 0.7] },
-2: { ...FLY, in: '#3a16b0', out: '#ea3a0c', amb: [0.22, 0.17, 0.32], key: [0.03, 0.03, 0.06], spA: [4.6, 0.4, 5.7, 1], spAc: [1.3, 1.2, 1.15], spB: [-4.6, -0.5, 5.0, 1], spBc: [0.85, 0.8, 0.95], trail: '#f4ff52', bounce: [0.1, 0.03, 0.5], css: '#4a24c4' },
-  3: { ...FLY, css: '#e2440f', in: '#ea3a0c', out: '#0c3fd0', slat: [0.42, 0.91, 0.5, 0.6], sun: '#ffd9a6', bounce: [0.9, 0.2, 0.05], trail: '#fbff5a' },
-};
-const mood = MOODS[new URLSearchParams(location.search).get('mood')] || null;
-if (mood) { document.documentElement.style.setProperty('--court', mood.css); document.head.insertAdjacentHTML('beforeend', '<style>.online{color:#fff!important;gap:30px!important}.online .hint{display:none}</style>'); }
 const get = (path) => path.split('.').reduce((o, k) => (o ? o[k] : undefined), I18N[lang]);
 
 // ── words
@@ -127,8 +120,8 @@ function initStory() {
 
 function placeHero() {
   if (!scene) return;
-  const r = document.documentElement.style, a = scene.heroPoint(-5.88, 1.36), l0 = scene.heroPoint(0, 3.32), l1 = scene.heroPoint(0, 3.84), p = scene.heroPoint(0.54, 5.8);
-  r.setProperty('--cta-x', Math.max(24, Math.round(a[0])) + 'px'); r.setProperty('--cta-y', Math.round(a[1]) + 'px'); r.setProperty('--line-y', Math.round(l0[1]) + 'px'); r.setProperty('--line-h', Math.round(l1[1] - l0[1]) + 'px'); r.setProperty('--cta-py', Math.round(p[1]) + 'px');
+  const r = document.documentElement.style, a = scene.heroPoint(-5.9, 1.42), p = scene.heroPoint(0.54, 5.8);
+  r.setProperty('--cta-x', Math.max(24, Math.round(a[0])) + 'px'); r.setProperty('--cta-y', Math.round(a[1]) + 'px'); r.setProperty('--cta-py', Math.round(p[1]) + 'px');
 }
 
 // ── lightbox
@@ -179,11 +172,25 @@ function initPoints() {
   });
 }
 
+// ── how things answer the hand
+function initTouch(fx) {
+  const root = document.documentElement;
+  // buttons are struck: yellow spreads from where the pointer came in, felt flies off on press
+  document.addEventListener('pointerover', (e) => { const b = e.target.closest?.('.btn, .tab'); if (!b || b.contains(e.relatedTarget)) return; const r = b.getBoundingClientRect(); b.style.setProperty('--hx', e.clientX - r.left + 'px'); b.style.setProperty('--hy', e.clientY - r.top + 'px'); });
+  document.addEventListener('pointerdown', (e) => { const b = e.target.closest?.('.btn'); if (!b || b.disabled) return; const r = b.getBoundingClientRect(); b.style.setProperty('--hx', e.clientX - r.left + 'px'); b.style.setProperty('--hy', e.clientY - r.top + 'px'); if (!b.closest('dialog')) fx.burst(e.clientX, e.clientY, { n: 22, power: 0.75, ground: b.closest('.white, .booker, .admin') ? 'light' : 'dark' }); });
+  addEventListener('pointermove', (e) => fx.move(e.clientX, e.clientY, e.pointerType === 'mouse' && !e.target.closest?.('.solid, .booker, dialog, .admin, input')), { passive: true });
+  // a ball rolls along the line of the course you point at
+  $('#program-rows').addEventListener('pointermove', (e) => { const r = e.target.closest('.prow'); if (r) r.style.setProperty('--bx', Math.max(8, Math.min(r.clientWidth - 22, e.clientX - r.getBoundingClientRect().left - 7)) + 'px'); });
+  // headings are rolled on like court paint, once
+  if (!reduced) { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' }); $$('.solid .h2, .book > .wrap > .h2, .close .h2').forEach((h) => { h.classList.add('roll'); io.observe(h); }); }
+  root.classList.add('fx');
+}
+
 // ── boot
 async function boot() {
   const root = document.documentElement;
   await Promise.race([Promise.all(['500 40px Plex', '400 17px Plex', '600 17px Plex'].map((f) => document.fonts.load(f, 'กA1'))), new Promise((r) => setTimeout(r, 3000))]);
-  try { scene = createScene($('#gl'), { mobile, reduced, mood }); } catch (e) { console.info('WebGL unavailable, using the still picture'); }
+  try { scene = createScene($('#gl'), { mobile, reduced }); } catch (e) { console.info('WebGL unavailable, using the still picture'); }
   root.classList.add(scene ? 'gl' : 'no-gl'); root.style.setProperty('--still', `url("${new URL(M('hero-still.webp'), document.baseURI)}")`); root.style.setProperty('--still-p', `url("${new URL(M('hero-still-phone.webp'), document.baseURI)}")`); root.classList.toggle('portrait', innerWidth < innerHeight);
   if (!reduced) { lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 0.95 }); gsap.ticker.lagSmoothing(0); }
 
@@ -194,23 +201,27 @@ async function boot() {
   $('.demo').hidden = !(store.kind === 'local' && CLUB.demoBusy);
   admin = createAdmin($('#admin'), store, () => { history.replaceState(null, '', location.pathname + location.search); admin.close(); lenis?.start(); story(scrollY); times.reload(); });
 
+  const fx = createFx({ mobile, reduced }), track = createTrackString($('.track'), reduced);
+  initTouch(fx); times.on({ pick: (x, y) => fx.burst(x, y, { n: 30, power: 0.8 }) });
   const nav = initNav(), story = initStory();
   const onScroll = () => nav(scrollY, story(scrollY));
   addEventListener('scroll', onScroll, { passive: true }); onScroll();
   scene?.on({ frame: (s) => times.follow(s), pluck: playPluck, hit: playHit });
   // one master loop for scroll and 3D
-  gsap.ticker.add((t) => { lenis?.raf(t * 1000); scene?.tick(t); });
+  gsap.ticker.add((t) => { lenis?.raf(t * 1000); scene?.tick(t); fx.tick(t); track.tick(); });
 
   let raf = 0;
   addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { root.classList.toggle('portrait', innerWidth < innerHeight); scene?.resize(); placeHero(); times.resize(); onScroll(); }); });
   if (scene) {
+    $('#hit').addEventListener('click', () => scene.hit());
+    addEventListener('click', (e) => { if (!e.target.closest('a, button, dialog, input, .solid') && scene.onBall(e.clientX, e.clientY)) scene.hit(); });
     addEventListener('pointermove', (e) => scene.pointer(e.clientX, e.clientY), { passive: true });
     addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') { scene.leave(); scene.pointer(e.clientX, e.clientY); } }, { passive: true });
     addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') scene.leave(); }, { passive: true }); document.addEventListener('pointerleave', () => scene.leave());
     // On phones the browser takes the touch for scrolling, so follow the finger through touchmove as well. Never blocks the scroll.
     addEventListener('touchmove', (e) => { const p = e.touches[0]; scene.pointer(p.clientX, p.clientY); }, { passive: true }); addEventListener('touchend', () => scene.leave(), { passive: true });
   }
-  $('#tension').addEventListener('input', (e) => { scene?.setTension(+e.target.value); sayTension(); });
+  $('#tension').addEventListener('input', (e) => { const v = +e.target.value; scene?.setTension(v); sayTension(); track.pluck(v, (v - 45) / 20); });
   $('#tension').addEventListener('change', () => scene?.dropBall());
   $('#drop').addEventListener('click', () => scene?.dropBall());
   $$('.sound').forEach((b) => b.addEventListener('click', () => { soundOn = toggleSound(); $$('.sound').forEach((x) => { x.textContent = I18N[lang].hero[soundOn ? 'soundOff' : 'soundOn']; x.setAttribute('aria-pressed', String(soundOn)); }); if (soundOn) for (const i of [6, 9, 12]) setTimeout(() => scene?.pluck(i, 0.8), i * 22); }));
@@ -222,6 +233,7 @@ async function boot() {
   if (location.hash.length > 1 && location.hash !== '#admin' && $(location.hash)) requestAnimationFrame(() => { const el = $(location.hash); scrollTo(0, el.offsetTop); onScroll(); });
 
   scene?.tick(gsap.ticker.time); $('#loader').classList.add('done'); root.classList.add('ready');
-  if (scrollY < 40 && !mood) scene?.intro();
+  scene?.hit(true);
+  if (import.meta.env.DEV) window.__scene = scene;
 }
 boot();
