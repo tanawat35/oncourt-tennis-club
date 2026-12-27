@@ -9,8 +9,8 @@ Client: Coach Mark (Worradit Pathamarot), first and only indoor tennis court in 
 
 ## Status: round 3, direction A "strings" is built
 - Bas chose A on 27 Dec 2026. Read `docs/brief.md` and `DESIGN.md` before changing anything visual. B and C stay in `docs/directions/` for reference.
-- Built on branch `round3-strings`. Not pushed, not online. The old look is on `main`.
-- Next: Bas tries it, then his corrections. Publishing needs his yes.
+- Branch `round3-strings` is live on GitHub Pages since 27 Dec 2026 (Bas asked for the link). The September look is on `main`.
+- Bas then said everything is good but the colours and background feel bland; he wants excitement. Four moods are drawn in `docs/moods/overview.jpg` (branch `mood`, preview with `?mood=1..3`). Recommended: 4, the floor changes colour with each scene. Waiting for his pick.
 
 ## Rules that must survive a redesign
 - Logic in `src/store.js`, `src/booking.js`, `src/admin.js`, `src/promptpay.js`, `server/server.js`: booking without double-booking, lessons, membership, points, coach admin. Restyle the screens, do not rewrite the rules.
@@ -35,4 +35,4 @@ Client: Coach Mark (Worradit Pathamarot), first and only indoor tennis court in 
 
 ## Git
 - This folder may not be a git repository yet. Remote: https://github.com/tanawat35/oncourt-tennis-club (`main` = source, `gh-pages` = built site, live at https://tanawat35.github.io/oncourt-tennis-club/).
-- The live site stays as it is until Bas approves the new one. GitHub Pages runs booking in demo mode; real bookings need a Node host.
+- GitHub Pages runs booking in demo mode; real bookings need a Node host.

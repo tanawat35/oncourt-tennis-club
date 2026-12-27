@@ -22,7 +22,7 @@ function grainTexture(aniso) {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t;
 }
 
-export function createScene(canvas, { mobile, reduced }) {
+export function createScene(canvas, { mobile, reduced, mood = null }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 0.98;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -33,26 +33,27 @@ export function createScene(canvas, { mobile, reduced }) {
 
   // ── light
   const T = new THREE.Vector3(3.8, 1.6, 0.4), kd = new THREE.Vector3(...KEY.dir).normalize();
-  const sun = new THREE.DirectionalLight(KEY.color, KEY.intensity); sun.position.copy(T).addScaledVector(kd, 14); sun.target.position.copy(T); sun.castShadow = true;
+  const sun = new THREE.DirectionalLight(mood?.sun || KEY.color, KEY.intensity * (mood?.sunK ?? 1)); sun.position.copy(T).addScaledVector(kd, 14); sun.target.position.copy(T); sun.castShadow = true;
   sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048); { const c = sun.shadow.camera; c.left = c.bottom = -5.5; c.right = c.top = 5.5; c.near = 1; c.far = 32; } sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
-  scene.add(sun, sun.target, new THREE.HemisphereLight(new THREE.Color(0.55, 0.68, 1), new THREE.Color(0.02, 0.12, 0.5), 0.55));
+  scene.add(sun, sun.target, new THREE.HemisphereLight(new THREE.Color(...(mood?.sky || [0.55, 0.68, 1])), new THREE.Color(...(mood?.bounce || [0.02, 0.12, 0.5])), mood?.hemi ?? 0.55));
 
   // ── floor: paint, baked light, analytic ball shadow
   const light = new THREE.TextureLoader().load(floorLight, () => { dirty = true; }); light.anisotropy = aniso; light.colorSpace = THREE.NoColorSpace;
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
   const fu = {
-    base: { value: new THREE.Color('#1b4da8') }, paint: { value: new THREE.Color('#f3f3ee') }, tGrain: { value: grainTexture(aniso) }, tLight: { value: light }, tText: { value: blank },
+    base: { value: new THREE.Color(mood?.in || '#1b4da8') }, paint: { value: new THREE.Color('#f3f3ee') }, tGrain: { value: grainTexture(aniso) }, tLight: { value: light }, tText: { value: blank },
     lightRect: { value: new THREE.Vector4(LIGHT_RECT.x, LIGHT_RECT.z, LIGHT_RECT.w, LIGHT_RECT.h) }, textRect: { value: new THREE.Vector4(0, 0, 1, 1) }, line: { value: new THREE.Vector2(3.32, 3.84) },
-    open: { value: new THREE.Vector3(...OPEN) }, shade: { value: new THREE.Vector3(...SHADE) }, ballP: { value: new THREE.Vector4(0, 5, 0, R2) }, kd: { value: kd }, textA: { value: 1 }, shadowK: { value: 1 }, lineA: { value: 1 },
+    open: { value: new THREE.Vector3(...OPEN) }, shade: { value: new THREE.Vector3(...SHADE) }, ballP: { value: new THREE.Vector4(0, 5, 0, R2) }, kd: { value: kd }, base2: { value: new THREE.Color(mood?.out || '#1b4da8') }, tilt: { value: mood?.tilt || 0 }, amb: { value: new THREE.Vector3(...(mood?.amb || [0, 0, 0])) }, keyC: { value: new THREE.Vector3(...(mood?.key || [1, 1, 1])) }, spA: { value: new THREE.Vector4(...(mood?.spA || [0, 0, 1, 0])) }, spB: { value: new THREE.Vector4(...(mood?.spB || [0, 0, 1, 0])) }, spAc: { value: new THREE.Vector3(...(mood?.spAc || [0, 0, 0])) }, spBc: { value: new THREE.Vector3(...(mood?.spBc || [0, 0, 0])) }, slat: { value: new THREE.Vector4(...(mood?.slat || [1, 0, 1, 0])) }, time: { value: 0 }, moody: { value: mood ? 1 : 0 },
+    textA: { value: 1 }, shadowK: { value: 1 }, lineA: { value: 1 },
   };
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.ShaderMaterial({
     uniforms: fu,
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: `varying vec3 w; uniform vec3 base, paint, open, shade, kd; uniform sampler2D tGrain, tLight, tText; uniform vec4 lightRect, textRect, ballP; uniform vec2 line; uniform float textA, shadowK, lineA;
+    fragmentShader: `varying vec3 w; uniform vec3 base, paint, open, shade, kd; uniform sampler2D tGrain, tLight, tText; uniform vec4 lightRect, textRect, ballP; uniform vec2 line; uniform float textA, shadowK, lineA, tilt, time, moody; uniform vec3 base2, amb, keyC, spAc, spBc; uniform vec4 spA, spB, slat;
       void main(){
         float g = texture2D(tGrain, w.xz * .25).r * 2.; float g2 = texture2D(tGrain, w.zx * .071 + .3).r * 2.;
-        vec3 col = base * mix(1., g, .9) * mix(1., g2, .35);
-        float fw = fwidth(w.z); float ln = lineA * smoothstep(line.x - fw, line.x + fw, w.z) * (1. - smoothstep(line.y - fw, line.y + fw, w.z));
+        float lz = w.z * cos(tilt) + w.x * sin(tilt); vec3 col = mix(base, base2, smoothstep(line.y - .02, line.y + .02, lz)) * mix(1., g, .9) * mix(1., g2, .35);
+        float fw = fwidth(lz); float ln = lineA * smoothstep(line.x - fw, line.x + fw, lz) * (1. - smoothstep(line.y - fw, line.y + fw, lz));
         vec2 tu = (w.xz - textRect.xy) / textRect.zw; float tx = all(greaterThan(tu, vec2(0.))) && all(lessThan(tu, vec2(1.))) ? texture2D(tText, vec2(tu.x, 1. - tu.y)).a : 0.;
         col = mix(col, paint * mix(1., g, .22), max(ln, tx * textA) * .985);
         vec2 lu = (w.xz - lightRect.xy) / lightRect.zw; vec3 L = vec3(1.);
@@ -62,7 +63,11 @@ export function createScene(canvas, { mobile, reduced }) {
         L = mix(min(L, shade), L, lit);
         float q = dot(v, v); L *= 1. - .32 * clamp(ballP.w * ballP.w / q, 0., 1.) * clamp(v.y / sqrt(q), 0., 1.);
         float pm = max(ln, tx * textA); vec3 sheen = vec3(.029, .040, .105) * mix(vec3(.2, .62, .8), vec3(1.), L.g) * (1. - .55 * pm);
-        gl_FragColor = vec4(col * L * open + sheen, 1.);
+        float sl = 1.; if (slat.w > 0.) { float q2 = dot(w.xz, slat.xy) * slat.z + time * .05; float f = abs(fract(q2) - .5) * 2.; float f2 = abs(fract(q2 * .37 + .2) - .5) * 2.; sl = mix(1., smoothstep(.34, .46, f) * mix(.75, 1., smoothstep(.2, .3, f2)), slat.w); }
+        vec3 key = keyC * mix(vec3(sl), vec3(1.), max(ln, tx) * .62); vec3 sp = vec3(0.);
+        if (spA.w > 0.) { float a = length(w.xz - spA.xy) / spA.z; sp += spAc * (1. - smoothstep(.93, 1., a)) * (1.15 - a * .35); }
+        if (spB.w > 0.) { float a = length(w.xz - spB.xy) / spB.z; sp += spBc * (1. - smoothstep(.93, 1., a)) * (1.15 - a * .35); }
+        gl_FragColor = vec4(col * L * open * (key + sp) + col * amb + mix(sheen, col * .13, moody) * min(vec3(1.), key + sp + amb), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -78,19 +83,38 @@ export function createScene(canvas, { mobile, reduced }) {
   };
   for (const m of Object.values(mats)) m.side = THREE.DoubleSide;
   for (const [g, m] of frameParts()) { const x = new THREE.Mesh(g, mats[m]); x.castShadow = x.receiveShadow = true; rk.add(x); }
-  const su = { uAmp: { value: new Float32Array(NS) }, uDent: { value: new THREE.Vector3(PRESS.x, PRESS.y, PRESS.d) } };
+  const su = { uAmp: { value: new Float32Array(NS) }, uDent: { value: new THREE.Vector3(PRESS.x, PRESS.y, PRESS.d) }, uRip: { value: new THREE.Vector4(PRESS.x, PRESS.y, 0.4, 0) } };
   const sm = new THREE.MeshStandardMaterial({ color: '#f2efe2', roughness: 0.42 });
   sm.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, su);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 aS; uniform float uAmp[${NS}]; uniform vec3 uDent;`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 aS; uniform float uAmp[${NS}]; uniform vec3 uDent; uniform vec4 uRip;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         { float a = uAmp[int(aS.x + .5)] * sin(aS.y * PI); if (aS.x < ${NM - 0.5}) transformed.x += a; else transformed.y += a;
           float e = max(0., 1. - pow(position.x / ${HEAD.A.toFixed(3)}, 2.) - pow(position.y / ${HEAD.B.toFixed(3)}, 2.)); float r = distance(position.xy, uDent.xy);
-          transformed.z -= uDent.z * exp(-(sqrt(r * r + .0289) - .17) * 1.9) * min(1., e * 2.6); }`);
+          { float rr = distance(position.xy, uRip.xy); transformed.z += uRip.w * sin((rr - uRip.z) * 17.) * exp(-abs(rr - uRip.z) * 2.6) * min(1., e * 2.6); } transformed.z -= uDent.z * exp(-(sqrt(r * r + .0289) - .17) * 1.9) * min(1., e * 2.6); }`);
   };
   const strings = new THREE.Mesh(stringGeometry(mobile ? 84 : 104, mobile ? 4 : 5), sm); strings.receiveShadow = true; strings.frustumCulled = false; rk.add(strings);
 
   const ball = makeBall(mobile ? 11000 : 20000); ball.scale.setScalar(POSE.scale); scene.add(ball);
+
+  // ── the hit: streak behind the ball, felt and chalk thrown off the strings
+  const streak = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 24), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(mood?.trail || '#e6f53a') }, k: { value: 1 } },
+    vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'varying vec2 u; uniform vec3 c; uniform float k; float h(float n){ return fract(sin(n * 127.1) * 43758.5); } void main(){ float x = abs(u.x - .5) * 2.; float l = floor(u.x * 46.); float r = h(l); float edge = smoothstep(1., .55, x / mix(.42, 1., u.y)); float a = edge * smoothstep(mix(0., .75, r), 1., u.y) * mix(.35, 1., h(l + 9.)); gl_FragColor = vec4(c, a * k); }' }));
+  streak.visible = false; scene.add(streak);
+  const CH = mobile ? 140 : 420, chips = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.5, 0.4, 2, 5), new THREE.MeshStandardMaterial({ roughness: 1 }), CH), chipD = [];
+  { const R = mulberry(21), c = new THREE.Color(); for (let i = 0; i < CH; i++) { const a = R() * 6.283, q = Math.sqrt(R()); chipD.push({ d: new THREE.Vector3(Math.cos(a) * q * 1.25, Math.sin(a) * q * 1.25, 0.35 + R() * 1.3), v: 0.35 + R() ** 2 * 2.6, s: 0.012 + R() ** 4 * 0.05, r: [R() * 6, R() * 6, R() * 6] }); chips.setColorAt(i, c.set(R() < 0.55 ? '#dff03a' : '#f6f6f0')); } chips.frustumCulled = false; chips.visible = false; scene.add(chips); }
+  const dm = new THREE.Object3D(), UP = new THREE.Vector3(0, 1, 0);
+  const hide = () => { streak.visible = chips.visible = false; su.uRip.value.w = 0; };
+  function hitFrame(t, from, to) { // t: seconds after contact
+    const has = t > 0 && t < 2.2; streak.visible = chips.visible = has; if (!has) return;
+    const dir = to.clone().sub(from), len = Math.min(dir.length(), 7.5); dir.normalize();
+    const mid = to.clone().addScaledVector(dir, -len / 2), view = cam.position.clone().sub(mid).normalize(), side = new THREE.Vector3().crossVectors(dir, view).normalize(), nn = new THREE.Vector3().crossVectors(side, dir);
+    streak.matrixAutoUpdate = false; streak.matrix.makeBasis(side.multiplyScalar(R2 * 1.95), dir.clone().multiplyScalar(len), nn).setPosition(mid); streak.matrixWorldNeedsUpdate = true;
+    const o = new THREE.Vector3();
+    for (let i = 0; i < CH; i++) { const p = chipD[i], e = 1 - Math.exp(-t * 3.2); o.set(PRESS.x + p.d.x * p.v * e * 0.9, PRESS.y + p.d.y * p.v * e * 0.9, 0.05 + p.d.z * p.v * e * 1.1); rk.localToWorld(o); dm.position.copy(o); o.set(p.d.x, p.d.y, p.d.z * 0.8).normalize().transformDirection(rk.matrixWorld); dm.quaternion.setFromUnitVectors(UP, o); const w = p.s * (1 - t / 2.4); dm.scale.set(w, w * (2 + p.v * 6 * Math.exp(-t * 3)), w); dm.updateMatrix(); chips.setMatrixAt(i, dm.matrix); }
+    chips.instanceMatrix.needsUpdate = true; su.uRip.value.set(PRESS.x, PRESS.y, t * 3.2, 0.11 * Math.exp(-t * 2.4));
+  }
 
   // ── state
   let W = 1, H = 1, dirty = true, visible = true, s = 0, portrait = false, stops = [], grid = null, headline = [];
@@ -106,7 +130,7 @@ export function createScene(canvas, { mobile, reduced }) {
     // 0 first screen
     let hero;
     if (portrait) { const dz = H < 720 ? 0.55 : 0; hero = pose(new THREE.Vector3(2.95, 15.9, 4.3 + dz), new THREE.Vector3(2.95, 0, 1.8 + dz), Y, 42); } else {
-      const k = Math.max(1, 1.6 / a), ex = Math.max(0, (a - 1.78) * 2.2); hero = pose(new THREE.Vector3(ex * 0.5, 15.9 * k, 2.6 * k), new THREE.Vector3(ex * 0.5, 0, -0.1), Y, 30);
+      const k = Math.max(1, 1.6 / a), ex = Math.max(0, (a - 1.78) * 2.2); hero = pose(new THREE.Vector3(ex * 0.5, 15.9 * k, 2.6 * k), new THREE.Vector3(ex * 0.5, 0, -0.1), Y, 30); if (mood?.cam) hero = pose(new THREE.Vector3(...mood.cam[0]), new THREE.Vector3(...mood.cam[1]), new THREE.Vector3(Math.sin(mood.roll || 0), 0, -Math.cos(mood.roll || 0)), mood.cam[2]);
     }
     // 1 straight onto the strings: solve the camera from where the timetable wants its cells on screen
     const g = grid || { x0: -8.5 * DX, y0: 7.5 * DY, cols: 17, rows: 15, cell: H * 0.053, left: W * 0.085, top: H * 0.08 };
@@ -145,17 +169,17 @@ export function createScene(canvas, { mobile, reduced }) {
   const bp = new THREE.Vector3(), spin = new THREE.Euler(0.5, 0.3, 1.1);
   function placeBall() {
     let depth = 0;
-    if (s < 0.05) { bp.copy(P0).addScaledVector(n3, intro); depth = intro > 0 ? 0 : PRESS.d + press; bp.addScaledVector(n3, -press * POSE.scale); spin.set(0.5, 0.3, 1.1); su.uDent.value.set(PRESS.x, PRESS.y, depth); } else if (s <= 1.02) {
+    if (mood && s < 0.05) { const to = P0.clone().add(new THREE.Vector3(...mood.fly)); hitFrame(mood.t, P0, to); bp.copy(to); spin.set(...(mood.spin || [0.9, 0.5, 0.4])); su.uDent.value.set(PRESS.x, PRESS.y, -0.05); } else if (s < 0.05) { bp.copy(P0).addScaledVector(n3, intro); depth = intro > 0 ? 0 : PRESS.d + press; bp.addScaledVector(n3, -press * POSE.scale); spin.set(0.5, 0.3, 1.1); su.uDent.value.set(PRESS.x, PRESS.y, depth); } else if (s <= 1.02) { hide();
       const u = clamp((s - 0.05) / 0.9); depth = PRESS.d * Math.exp(-u * 16) * Math.cos(u * 58);
       const a = Math.min(1, u / 0.8), b = clamp((u - 0.8) / 0.2);
       bp.lerpVectors(P0, P1, Math.min(1, u / 0.97)); const base = lerp(P0.y, P1.y, a);
       bp.y = u < 0.8 ? base + 4 * 5.2 * a * (1 - a) : P1.y + 4 * 0.55 * b * (1 - b);
       spin.set(0.5 + u * 5, 0.3 + u * 1.4, 1.1 + u * 2); su.uDent.value.set(PRESS.x, PRESS.y, depth);
-    } else if (s < 2.5) {
+    } else if (s < 2.5) { hide();
       const u = smooth(clamp((s - 1) / 0.85)), h = drop.on ? drop.h : HOVER.h;
       bp.lerpVectors(P1, L2W(HOVER.x, HOVER.y, BALL_R + h - drop.d), u); bp.y += Math.sin(u * Math.PI) * 1.2; spin.set(5.5 - u * 2, 1.7, 3.1 + drop.n * 0.4);
       su.uDent.value.set(HOVER.x, HOVER.y, drop.d);
-    } else { bp.copy(P3); if (portrait) bp.set(-5.8, bp.y, H < 720 ? 3.15 : 3); su.uDent.value.z = 0; spin.set(1, 0.2, 0.4); }
+    } else { hide(); bp.copy(P3); if (portrait) bp.set(-5.8, bp.y, H < 720 ? 3.15 : 3); su.uDent.value.z = 0; spin.set(1, 0.2, 0.4); }
     ball.position.copy(bp); ball.rotation.copy(spin); fu.ballP.value.set(bp.x, bp.y, bp.z, R2);
   }
 
@@ -167,7 +191,7 @@ export function createScene(canvas, { mobile, reduced }) {
     if (!reduced && !mobile) { const k = s < 1 ? 1 - smooth(clamp(s * 1.6)) : s > 1.4 && s < 2.4 ? 0.35 : 0; off.set(ptr.sx * 0.28 * k, -ptr.sy * 0.2 * k, 0).applyQuaternion(cam.quaternion); cam.position.add(off); }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     fu.lineA.value = 1 - smooth(clamp(1 - (Math.abs(s - 2) - 0.25) / 0.4));
-    fu.textA.value = 1 - smooth(clamp((s - 1.05) / 0.5)); fu.shadowK.value = 1 - 0.8 * smooth(clamp(1 - Math.abs(s - 1) / 0.55)); // on the timetable a dark gap must only mean "taken"
+    fu.textA.value = 1 - smooth(clamp((s - 1.05) / 0.5)); if (mood?.slat) fu.slat.value.w = mood.slat[3] * (1 - smooth(clamp(1 - Math.abs(s - 1) / 0.55))); fu.shadowK.value = 1 - 0.8 * smooth(clamp(1 - Math.abs(s - 1) / 0.55)); // on the timetable a dark gap must only mean "taken"
     placeBall();
   }
 

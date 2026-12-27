@@ -20,6 +20,14 @@ document.documentElement.classList.add('js');
 let lang = 'th', soundOn = false, scene = null, times = null, booker, admin, lenis = null;
 try { lang = localStorage.getItem('oncourt:lang') === 'en' ? 'en' : 'th'; } catch {}
 const getLang = () => lang;
+const FLY = { tilt: 0.2, fly: [-1.75, 5.5, 2.15], t: 0.2, cam: [[0, 15.2, 4.2], [0, 0, -0.1], 31] };
+const MOODS = {
+  1: { ...FLY, in: '#0b3fd6', css: '#0b46d8', out: '#e8310f', trail: '#f0ff3c', bounce: [0.03, 0.12, 0.7] },
+2: { ...FLY, in: '#3a16b0', out: '#ea3a0c', amb: [0.22, 0.17, 0.32], key: [0.03, 0.03, 0.06], spA: [4.6, 0.4, 5.7, 1], spAc: [1.3, 1.2, 1.15], spB: [-4.6, -0.5, 5.0, 1], spBc: [0.85, 0.8, 0.95], trail: '#f4ff52', bounce: [0.1, 0.03, 0.5], css: '#4a24c4' },
+  3: { ...FLY, css: '#e2440f', in: '#ea3a0c', out: '#0c3fd0', slat: [0.42, 0.91, 0.5, 0.6], sun: '#ffd9a6', bounce: [0.9, 0.2, 0.05], trail: '#fbff5a' },
+};
+const mood = MOODS[new URLSearchParams(location.search).get('mood')] || null;
+if (mood) { document.documentElement.style.setProperty('--court', mood.css); document.head.insertAdjacentHTML('beforeend', '<style>.online{color:#fff!important;gap:30px!important}.online .hint{display:none}</style>'); }
 const get = (path) => path.split('.').reduce((o, k) => (o ? o[k] : undefined), I18N[lang]);
 
 // ── words
@@ -175,7 +183,7 @@ function initPoints() {
 async function boot() {
   const root = document.documentElement;
   await Promise.race([Promise.all(['500 40px Plex', '400 17px Plex', '600 17px Plex'].map((f) => document.fonts.load(f, 'กA1'))), new Promise((r) => setTimeout(r, 3000))]);
-  try { scene = createScene($('#gl'), { mobile, reduced }); } catch (e) { console.info('WebGL unavailable, using the still picture'); }
+  try { scene = createScene($('#gl'), { mobile, reduced, mood }); } catch (e) { console.info('WebGL unavailable, using the still picture'); }
   root.classList.add(scene ? 'gl' : 'no-gl'); root.style.setProperty('--still', `url("${new URL(M('hero-still.webp'), document.baseURI)}")`); root.style.setProperty('--still-p', `url("${new URL(M('hero-still-phone.webp'), document.baseURI)}")`); root.classList.toggle('portrait', innerWidth < innerHeight);
   if (!reduced) { lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 0.95 }); gsap.ticker.lagSmoothing(0); }
 
@@ -214,6 +222,6 @@ async function boot() {
   if (location.hash.length > 1 && location.hash !== '#admin' && $(location.hash)) requestAnimationFrame(() => { const el = $(location.hash); scrollTo(0, el.offsetTop); onScroll(); });
 
   scene?.tick(gsap.ticker.time); $('#loader').classList.add('done'); root.classList.add('ready');
-  if (scrollY < 40) scene?.intro();
+  if (scrollY < 40 && !mood) scene?.intro();
 }
 boot();
