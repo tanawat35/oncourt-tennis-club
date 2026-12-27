@@ -88,9 +88,9 @@ export function createScene(canvas, { mobile, reduced }) {
           float e = max(0., 1. - pow(position.x / ${HEAD.A.toFixed(3)}, 2.) - pow(position.y / ${HEAD.B.toFixed(3)}, 2.)); float r = distance(position.xy, uDent.xy);
           transformed.z -= uDent.z * exp(-(sqrt(r * r + .0289) - .17) * 1.9) * min(1., e * 2.6); }`);
   };
-  const strings = new THREE.Mesh(stringGeometry(mobile ? 110 : 160, mobile ? 5 : 7), sm); strings.receiveShadow = true; strings.frustumCulled = false; rk.add(strings);
+  const strings = new THREE.Mesh(stringGeometry(mobile ? 84 : 104, mobile ? 4 : 5), sm); strings.receiveShadow = true; strings.frustumCulled = false; rk.add(strings);
 
-  const ball = makeBall(mobile ? 16000 : 42000); ball.scale.setScalar(POSE.scale); scene.add(ball);
+  const ball = makeBall(mobile ? 11000 : 20000); ball.scale.setScalar(POSE.scale); scene.add(ball);
 
   // ── state
   let W = 1, H = 1, dirty = true, visible = true, s = 0, portrait = false, stops = [], grid = null, headline = [];
@@ -134,7 +134,7 @@ export function createScene(canvas, { mobile, reduced }) {
 
   function resize() {
     W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.75 : 2)); renderer.setSize(W, H, false);
+    full = Math.min(devicePixelRatio || 1, mobile ? 1.6 : 1.75); ratio = full; renderer.setPixelRatio(full); renderer.setSize(W, H, false);
     cam.aspect = W / H; const was = portrait; buildStops(); if (was !== portrait || fu.tText.value === blank) paintHeadline(); place(); return portrait;
   }
 
@@ -210,7 +210,15 @@ export function createScene(canvas, { mobile, reduced }) {
     dirty = true;
   }
 
-  let moving = false;
+  // Slow graphics cards: fewer pixels while things move, full sharpness as soon as they stop.
+  let moving = false, full = 1, ratio = 1, run = 1, slow = 0, busy = 0, lastMove = 0;
+  const setRatio = (r) => { if (Math.abs(r - ratio) < 0.01) return; ratio = r; renderer.setPixelRatio(r); };
+  function pace(gap) {
+    busy++;
+    if (busy > 2 && gap < 0.12) slow = gap > 0.021 ? slow + 1 : Math.max(0, slow - 0.5);
+    if (slow > 8 && run > 0.55) { run = Math.max(0.55, run - 0.15); slow = 0; }
+    if (busy > 2) setRatio(Math.max(0.7, full * run));
+  }
   function tick(time) {
     const dt = Math.min(0.05, Math.max(0.001, time - now)); now = time;
     if (!visible || document.hidden) return;
@@ -224,8 +232,8 @@ export function createScene(canvas, { mobile, reduced }) {
     if (drop.on) { stepDrop(dt); live = true; }
     ptr.sx += (ptr.x - ptr.sx) * 0.06; ptr.sy += (ptr.y - ptr.sy) * 0.06;
     if (!reduced && !mobile && Math.abs(ptr.x - ptr.sx) + Math.abs(ptr.y - ptr.sy) > 0.002) live = true;
-    const more = live || moving; moving = live; if (!dirty && !more) return; // one extra frame so everything ends at rest
-    dirty = false; was.copy(bp); place(); if (!lit || was.distanceToSquared(bp) > 1e-7) { renderer.shadowMap.needsUpdate = true; lit = true; } renderer.render(scene, cam); onFrame(s);
+    const more = live || moving; moving = live; if (!dirty && !more) { if (busy && time - lastMove > 0.2) { busy = 0; if (ratio !== full) { setRatio(full); renderer.render(scene, cam); } } return; } // one extra frame so everything ends at rest
+    if (dirty || live) { pace(time - lastMove); lastMove = time; } dirty = false; was.copy(bp); place(); if (!lit || was.distanceToSquared(bp) > 1e-7) { renderer.shadowMap.needsUpdate = true; lit = true; } renderer.render(scene, cam); onFrame(s);
   }
 
   const v = new THREE.Vector3();

@@ -44,9 +44,9 @@ export function frameParts() {
   const arm = (s) => sweep((u) => new THREE.Vector3(s * (0.82 * (1 - u) ** 1.35 * (1 + 0.35 * u) + 0.125), -1.4 - 1.7 * u, 0), 90, false, 0.12, 0.23, 0.045, (u) => 0.35 + 0.65 * Math.min(1, u / 0.1));
   const shaft = new THREE.CylinderGeometry(0.165, 0.185, 2.6, 8); shaft.translate(0, -4.3, 0);
   return [
-    [sweep((t) => hoop(t * TAU).multiplyScalar(1.045), 240, true, 0.115, 0.235), 'ivory'],
+    [sweep((t) => hoop(t * TAU).multiplyScalar(1.045), 150, true, 0.115, 0.235), 'ivory'],
     [arm(-1), 'ivory'], [arm(1), 'ivory'],
-    [sweep((t) => hoop(t * TAU).multiplyScalar(0.998), 240, true, 0.03, 0.07, 0.012), 'dark'],
+    [sweep((t) => hoop(t * TAU).multiplyScalar(0.998), 150, true, 0.03, 0.07, 0.012), 'dark'],
     [sweep((t) => hoop(Math.PI * (0.24 + 0.52 * t)).multiplyScalar(1.092), 90, false, 0.03, 0.16, 0.012), 'dark'],
     ...[-0.18, 1.02].map((a) => [sweep((t) => hoop(Math.PI * (a + t * 0.16)).multiplyScalar(1.046), 40, false, 0.119, 0.239, 0.045), 'navy']),
     [shaft, 'dark'],
@@ -87,7 +87,7 @@ export function ball(fibres, rad = BALL_R) {
   const G = new THREE.Group(), R = mulberry(3), seam = [], v = new THREE.Vector3();
   for (let i = 0; i < 360; i++) { const t = (i / 360) * TAU; seam.push(new THREE.Vector3(Math.cos(t) * 3 + Math.cos(3 * t), Math.sin(t) * 3 - Math.sin(3 * t), 2 * Math.sqrt(3) * Math.sin(2 * t)).normalize()); }
   const toSeam = (n) => { let m = 9; for (let i = 0; i < 360; i += 3) { const d = n.distanceToSquared(seam[i]); if (d < m) m = d; } return Math.sqrt(m); };
-  const core = new THREE.SphereGeometry(rad, 110, 84), pa = core.attributes.position, col = [];
+  const core = new THREE.SphereGeometry(rad, 88, 64), pa = core.attributes.position, col = [];
   const felt = new THREE.Color('#cfe02a'), rubber = new THREE.Color('#e9e8dc');
   for (let i = 0; i < pa.count; i++) {
     v.fromBufferAttribute(pa, i).normalize();
