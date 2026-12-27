@@ -1,3 +1,8 @@
+@font-face { font-family: Zalando; font-style: italic; font-weight: 200 900; font-display: swap; src: url('./fonts/zalando-sans-expanded-latin-wght-italic.woff2') format('woff2'); }
+@font-face { font-family: Jamjuree; font-weight: 500; font-display: swap; src: url('./fonts/bai-jamjuree-thai-500-normal.woff2') format('woff2'); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
+@font-face { font-family: Jamjuree; font-weight: 500; font-display: swap; src: url('./fonts/bai-jamjuree-latin-500-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
+@font-face { font-family: Jamjuree; font-weight: 600; font-display: swap; src: url('./fonts/bai-jamjuree-thai-600-normal.woff2') format('woff2'); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
+@font-face { font-family: Jamjuree; font-weight: 600; font-display: swap; src: url('./fonts/bai-jamjuree-latin-600-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
 @font-face { font-family: Plex; font-weight: 400; font-display: swap; src: url('./fonts/ibm-plex-sans-thai-thai-400-normal.woff2') format('woff2'); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
 @font-face { font-family: Plex; font-weight: 400; font-display: swap; src: url('./fonts/ibm-plex-sans-thai-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122; }
 @font-face { font-family: Plex; font-weight: 500; font-display: swap; src: url('./fonts/ibm-plex-sans-thai-thai-500-normal.woff2') format('woff2'); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
@@ -57,7 +62,9 @@ main { position: relative; z-index: 1; }
 .strings { --court: var(--clay); }
 .hero { height: 100vh; height: 100svh; position: relative; }
 .gl #hero-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.cta { position: absolute; left: var(--cta-x, 92px); top: var(--cta-y, 65%); display: flex; align-items: center; gap: 28px; opacity: calc(1 - var(--gone, 0)); }
+.intro { position: absolute; left: var(--cta-x, 92px); top: var(--cta-y, 50%); opacity: calc(1 - var(--gone, 0)); font-family: Jamjuree, Plex, sans-serif; }
+.lead { font-size: clamp(22px, min(2.3vw, 4.1vh), 44px); font-weight: 600; line-height: 1.42; } .cred { margin-top: clamp(6px, 1.2vh, 14px); font-size: clamp(16px, min(1.2vw, 2.3vh), 23px); font-weight: 500; line-height: 1.6; } .more { display: block; }
+.cta { display: flex; align-items: center; gap: 28px; margin-top: clamp(16px, 3vh, 36px); font-family: Plex, sans-serif; }
 .online { position: absolute; left: 44px; bottom: 22px; height: 44px; display: flex; align-items: center; gap: 30px; font-weight: 500; font-size: 16px; line-height: 1.3; opacity: calc(1 - var(--gone, 0)); }
 .online a, .online button { min-height: 44px; display: inline-flex; align-items: center; gap: .35em; }
 .online button { text-decoration: underline; text-underline-offset: 6px; }
@@ -105,7 +112,6 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 
 .slide { position: relative; height: 44px; } .track { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } input[type="range"]::-webkit-slider-thumb { background: var(--ball); } input[type="range"]::-moz-range-thumb { background: var(--ball); }
 
-@media (min-width: 861px) and (max-width: 1180px) { .online > span:first-child { display: none; } }
 
 /* effects: everything behaves as if a ball hit it */
 #fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 60; pointer-events: none; }
@@ -211,7 +217,7 @@ dialog { border: 0; color: var(--navy); } dialog::backdrop { background: rgba(16
 
 /* no WebGL: still picture and a plain grid */
 .no-gl #gl { display: none; }
-.no-gl .hero { background: var(--court) var(--still) right center / auto 100% no-repeat; } .no-gl #hero-title { position: absolute; left: 92px; top: 27%; font-size: clamp(34px, 4.6vw, 66px); line-height: 1.4; font-weight: 500; max-width: 8.6em; } .no-gl .cta { top: 66%; } 
+.no-gl .hero { background: var(--court) var(--still) right center / auto 100% no-repeat; } .no-gl #hero-title { position: absolute; left: 92px; top: 15%; font: italic 640 clamp(48px, 7vw, 120px)/.95 Zalando, Plex, sans-serif; letter-spacing: -.02em; text-transform: uppercase; max-width: 5em; } .no-gl #hero-title span { display: block; font-size: .3em; line-height: 1.6; letter-spacing: 0; }  
 .no-gl .times { margin-top: 0; height: auto; } .no-gl .pin { position: relative; } .no-gl .bed { position: absolute; visibility: visible; opacity: 1 !important; } .no-gl .slot { box-shadow: 0 0 0 1.5px var(--paint); } .no-gl .strings { display: none; } .no-gl .book, .no-gl .close { background: var(--court); } .no-gl .bed[role] { z-index: 3; } .no-gl .sound, .no-gl .hint { display: none !important; }
 
 /* one-day timetable (tablet, phone). Flat colours over the canvas are written as gradients: Chrome drew a plain
@@ -236,9 +242,9 @@ dialog { border: 0; color: var(--navy); } dialog::backdrop { background: rgba(16
 }
 @media (max-width: 560px) { .call { width: calc(100% + 44px); margin: -34px -22px 20px; } .row-2, .pts-form { grid-template-columns: 1fr; } .tab { padding-inline: 10px; font-size: 16px; } .prow { grid-template-columns: 92px minmax(0, 1fr); gap: 6px 18px; } .prow img { width: 92px; grid-row: span 3; } .prow .price, .prow .lnk { grid-column: 2; } .modal-in { padding: 34px 22px; } .pts-row { flex-wrap: wrap; } .pts-row .btn { width: 100%; }
   .sheet { width: 100vw; height: auto; max-height: 92dvh; margin: auto 0 0; } .sheet[open] { animation-name: rise; } @keyframes rise { from { transform: translateY(40px); opacity: 0; } } .modal-in { justify-content: flex-start; } }
-.portrait .cta { left: 20px; right: 20px; top: var(--cta-py); flex-direction: column; align-items: stretch; gap: 6px; text-align: center; } .portrait .cta .lnk { align-self: center; } .portrait .online { display: none; }
+.portrait .intro { left: var(--cta-px, 22px); right: 20px; max-width: 460px; top: var(--cta-py); margin-top: 10px; } .portrait .lead { font-size: clamp(15px, 4.6vw, 24px); } .portrait .lead br { display: none; } .portrait .cred { font-size: clamp(13.5px, 3.75vw, 17px); margin-top: 3px; } .portrait .cta { margin-top: 14px; flex-direction: column; align-items: stretch; gap: 2px; text-align: center; } .portrait .cta .lnk { align-self: center; } @media (max-height: 720px) { .portrait .more { display: none; } } .portrait .online { display: none; }
 .portrait .strings .side { top: auto; bottom: 0; transform: none; left: 0; right: 0; width: auto; background: linear-gradient(var(--court), var(--court)); padding: 22px 20px 26px; } .portrait .strings .say { min-height: 5.4em; } .portrait .strings .tension { margin-top: 12px; } .portrait .strings .body { margin-top: 8px; font-size: 16px; line-height: 1.6; } .portrait .strings .row { margin-top: 10px; }
 @media (max-height: 720px) { .portrait .strings .side > .h2 br, .portrait .strings .side > .body:not(.say) { display: none; } .portrait .strings .h2 { font-size: 24px; } }
-.portrait.no-gl .hero { background: var(--court) var(--still-p) center top / cover no-repeat; } .portrait.no-gl #hero-title { left: 22px; top: 60%; } .portrait.no-gl .cta { top: 82%; }
+.portrait.no-gl .hero { background: var(--court) var(--still-p) center top / cover no-repeat; } .portrait.no-gl #hero-title { left: 22px; top: 53%; font-size: 13vw; } .portrait.no-gl .intro { top: 72%; }
 
 @media (prefers-reduced-motion: reduce) { .sheet[open], .slot.on::before, .bed.wave .slot::before, #bk-panel, .tier-bar i { animation: none !important; } .btn::before, .prow::before { transition-duration: .01s; } .nav, #loader, .links, .btn, .slot::before { transition-duration: .01s; } }

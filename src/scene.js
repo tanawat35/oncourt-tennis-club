@@ -50,7 +50,7 @@ export function createScene(canvas, { mobile, reduced }) {
   const light = new THREE.TextureLoader().load(floorLight, () => { dirty = true; }); light.anisotropy = aniso; light.colorSpace = THREE.NoColorSpace;
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
   const fu = {
-    base: { value: new THREE.Color('#0b3fd6') }, paint: { value: new THREE.Color('#f3f3ee') }, tGrain: { value: grainTexture(aniso) }, tLight: { value: light }, tText: { value: blank },
+    base: { value: new THREE.Color('#0b3fd6') }, paint: { value: new THREE.Color('#f3f3ee') }, felt: { value: new THREE.Color('#d6ea1e') }, tGrain: { value: grainTexture(aniso) }, tLight: { value: light }, tText: { value: blank },
     lightRect: { value: new THREE.Vector4(LIGHT_RECT.x, LIGHT_RECT.z, LIGHT_RECT.w, LIGHT_RECT.h) }, textRect: { value: new THREE.Vector4(0, 0, 1, 1) }, line: { value: new THREE.Vector4(3.32, 3.84, 400, 401) },
     open: { value: new THREE.Vector3(...OPEN) }, shade: { value: new THREE.Vector3(...SHADE) }, ballP: { value: new THREE.Vector4(0, 5, 0, R2) }, kd: { value: kd }, base2: { value: new THREE.Color('#dc2f06') }, tilt: { value: 0.2 }, slat: { value: new THREE.Vector4(0.42, 0.91, 0.5, 0) }, time: { value: 0 },
     textA: { value: 1 }, shadowK: { value: 1 }, lineA: { value: 1 },
@@ -58,13 +58,13 @@ export function createScene(canvas, { mobile, reduced }) {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.ShaderMaterial({
     uniforms: fu,
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: `varying vec3 w; uniform vec3 base, paint, open, shade, kd; uniform sampler2D tGrain, tLight, tText; uniform vec4 lightRect, textRect, ballP; uniform vec4 line; uniform float textA, shadowK, lineA, tilt, time; uniform vec3 base2; uniform vec4 slat;
+    fragmentShader: `varying vec3 w; uniform vec3 base, paint, felt, open, shade, kd; uniform sampler2D tGrain, tLight, tText; uniform vec4 lightRect, textRect, ballP; uniform vec4 line; uniform float textA, shadowK, lineA, tilt, time; uniform vec3 base2; uniform vec4 slat;
       void main(){
         float g = texture2D(tGrain, w.xz * .25).r * 2.; float g2 = texture2D(tGrain, w.zx * .071 + .3).r * 2.;
         float lz = w.z * cos(tilt) + w.x * sin(tilt); vec3 col = mix(base, base2, smoothstep(line.y - .02, line.y + .02, lz) * (1. - smoothstep(line.z - .02, line.z + .02, lz))) * mix(1., g, .9) * mix(1., g2, .35);
         float fw = fwidth(lz); float ln = lineA * max(smoothstep(line.x - fw, line.x + fw, lz) * (1. - smoothstep(line.y - fw, line.y + fw, lz)), smoothstep(line.z - fw, line.z + fw, lz) * (1. - smoothstep(line.w - fw, line.w + fw, lz)));
-        vec2 tu = (w.xz - textRect.xy) / textRect.zw; float tx = all(greaterThan(tu, vec2(0.))) && all(lessThan(tu, vec2(1.))) ? texture2D(tText, vec2(tu.x, 1. - tu.y)).a : 0.;
-        col = mix(col, paint * mix(1., g, .22), max(ln, tx * textA) * .985);
+        vec2 tu = (w.xz - textRect.xy) / textRect.zw; vec4 tt = all(greaterThan(tu, vec2(0.))) && all(lessThan(tu, vec2(1.))) ? texture2D(tText, vec2(tu.x, 1. - tu.y)) : vec4(0.); float tx = tt.a; float yel = (1. - tt.b / max(tt.a, .001)) * step(ln, tx); // no blue in the texture means ball yellow
+        col = mix(col, mix(paint, felt, yel) * mix(1., g, .22), max(ln, tx * textA) * .985);
         vec2 lu = (w.xz - lightRect.xy) / lightRect.zw; vec3 L = vec3(1.);
         if (all(greaterThan(lu, vec2(.004))) && all(lessThan(lu, vec2(.996)))) { L = texture2D(tLight, vec2(lu.x, 1. - lu.y)).rgb; L *= L; L = mix(vec3(1.), L, shadowK); }
         vec3 v = ballP.xyz - w; float t = dot(v, kd); float d = length(v - kd * t); float soft = .02 + .055 * max(t, 0.);
@@ -73,7 +73,7 @@ export function createScene(canvas, { mobile, reduced }) {
         float q = dot(v, v); L *= 1. - .32 * clamp(ballP.w * ballP.w / q, 0., 1.) * clamp(v.y / sqrt(q), 0., 1.);
         float pm = max(ln, tx * textA); vec3 sheen = vec3(.029, .040, .105) * mix(vec3(.2, .62, .8), vec3(1.), L.g) * (1. - .55 * pm);
         float sl = 1.; if (slat.w > 0.) { float q2 = dot(w.xz, slat.xy) * slat.z + time * .05; float fq = fwidth(q2); float f = abs(fract(q2) - .5) * 2.; float f2 = abs(fract(q2 * .37 + .2) - .5) * 2.; sl = mix(1., smoothstep(.34, .46, f) * mix(.75, 1., smoothstep(.2, .3, f2)), slat.w * (1. - smoothstep(.02, .07, fq))); }
-        vec3 key = mix(vec3(sl), vec3(1.), max(ln, tx * textA) * .62);
+        vec3 key = mix(vec3(sl), vec3(1.), max(ln, tx * textA) * .62) * mix(vec3(1.), vec3(1.10, 1.14, 1.22), tx * textA); // the name reads a little whiter than the lines
         gl_FragColor = vec4(col * L * open * key + col * .13 * key, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -136,8 +136,8 @@ export function createScene(canvas, { mobile, reduced }) {
     const Y = new THREE.Vector3(0, 1, 0), a = W / H; portrait = a < 1;
     // 0 first screen
     let hero;
-    if (portrait) { const dz = H < 720 ? 0.55 : 0; hero = pose(new THREE.Vector3(2.95, 15.9, 4.3 + dz), new THREE.Vector3(2.95, 0, 1.8 + dz), Y, 42); } else {
-      const k = Math.max(1, 1.6 / a), ex = Math.max(0, (a - 1.78) * 2.2); hero = pose(new THREE.Vector3(ex * 0.5, 15.2 * k, 4.2 * k), new THREE.Vector3(ex * 0.5, 0, -0.1), Y, 31);
+    if (portrait) { const dz = H < 720 ? 1.05 : 0.62; hero = pose(new THREE.Vector3(2.95, 15.9, 4.3 + dz), new THREE.Vector3(2.95, 0, 1.8 + dz), Y, 42); } else {
+      const k = Math.max(1, 1.6 / a), ex = a < 1.76 ? (a - 1.76) * 3.4 : Math.max(0, (a - 1.78) * 2.2); hero = pose(new THREE.Vector3(ex * 0.5, 15.2 * k, 4.2 * k), new THREE.Vector3(ex * 0.5, 0, -0.1), Y, 31);
     }
     // 1 straight onto the strings: solve the camera from where the timetable wants its cells on screen
     const g = grid || { x0: -8.5 * DX, y0: 7.5 * DY, cols: 17, rows: 15, cell: H * 0.053, left: W * 0.085, top: H * 0.08 };
@@ -153,14 +153,20 @@ export function createScene(canvas, { mobile, reduced }) {
     dirty = true;
   }
 
+  /** The club's name, painted on the court in its own italic. The yellow arc is the ball's flight from the club's logo. */
   function paintHeadline() {
-    if (!headline.length) return;
-    const o = portrait ? { x: 0.42, z: 3.0, w: 5.2, h: 2.62, px: 300, size: 0.54, lh: 0.77, first: 0.65 } : { x: -6.12, z: -2.2, w: 7.4, h: 3.35, px: 236, size: 0.71, lh: 1, first: 0.78 };
-    const c = document.createElement('canvas'); c.width = o.w * o.px; c.height = o.h * o.px; const g = c.getContext('2d'); g.fillStyle = '#fff';
-    let size = o.size; g.font = `500 ${size * o.px}px Plex`;
-    const wide = Math.max(...headline.map((l) => g.measureText(l).width)), room = (portrait ? 4.95 : 6.2) * o.px; if (wide > room) { size *= room / wide; g.font = `500 ${size * o.px}px Plex`; }
-    headline.forEach((l, i) => g.fillText(l, 0.12 * o.px, (o.first + i * o.lh) * o.px));
-    const t = new THREE.CanvasTexture(c); t.anisotropy = aniso; if (fu.tText.value !== blank) fu.tText.value.dispose();
+    if (!headline.length) { fu.tText.value = blank; dirty = true; return; }
+    const o = portrait ? { x: 0.35, z: 2.92, w: 5.2, h: 3, px: 300, wide: 4.35, x0: 0.2, y0: 0.98 } : { x: -7.3, z: -3.9, w: 7.6, h: 3.9, px: 270, wide: 6.15, x0: 0.3, y0: 1.36 };
+    const c = document.createElement('canvas'); c.width = o.w * o.px; c.height = o.h * o.px; const g = c.getContext('2d'); g.scale(o.px, o.px); g.fillStyle = '#fff';
+    const font = (px, w) => { g.font = `italic ${w} ${px}px Zalando`; g.letterSpacing = `${-0.02 * px}px`; };
+    font(1, 640); const size = o.wide / g.measureText(headline[1]).width, cap = size * 0.7, lh = size * 0.93;
+    font(size, 640); g.fillText(headline[0], o.x0, o.y0); g.fillText(headline[1], o.x0, o.y0 + lh); const on = g.measureText(headline[0]).width;
+    font(size * 0.3, 560); g.fillText(headline[2], o.x0 + size * 0.02, o.y0 + lh + size * 0.44);
+    // the flight of the ball, the green-yellow arc of the club's logo
+    g.fillStyle = '#ff0';
+    const a = [o.x0 + on + size * 0.16, o.y0 - cap * 0.1], b = [o.x0 + o.wide - size * 0.05, o.y0 - cap * 0.28], top = o.y0 - cap * 1.75;
+    g.beginPath(); g.moveTo(...a); g.quadraticCurveTo((a[0] + b[0]) / 2 - size * 0.3, top, ...b); g.quadraticCurveTo((a[0] + b[0]) / 2 - size * 0.2, top + size * 0.34, a[0] + size * 0.17, a[1] + size * 0.07); g.fill();
+    const t = new THREE.CanvasTexture(c); t.anisotropy = aniso; t.premultiplyAlpha = true; if (fu.tText.value !== blank) fu.tText.value.dispose();
     fu.tText.value = t; fu.textRect.value.set(o.x, o.z, o.w, o.h); dirty = true;
   }
 

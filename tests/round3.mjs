@@ -36,7 +36,7 @@ const shot = (p, n) => p.screenshot({ path: `${out}/${n}.png`, timeout: 200000 }
   await p.click('[data-view=schedule]'); await p.waitForTimeout(200); await shot(p, 'admin-day'); await p.click('[data-view=members]'); await p.locator('button[data-s="active"]').first().click(); await p.waitForTimeout(600);
   await p.click('[data-view=points]'); await p.waitForTimeout(300); ok('points credited', /\d/.test(await p.textContent('.tbl tbody'))); await shot(p, 'admin-points'); await p.click('.adm-top button[data-close]'); await p.waitForTimeout(500);
   await to(p, '#points'); await p.fill('#pts-phone', '0611111111'); await p.click('#pts-form button'); await p.waitForTimeout(700); ok('member sees 50 points', (await p.textContent('.pts-big')) === '50'); await shot(p, 'desk-points');
-  await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(1200); await p.click('#lang'); await p.waitForTimeout(1200); ok('English toggle', /only indoor court/.test(await p.textContent('#hero-title')) && await p.evaluate(() => document.documentElement.lang) === 'en'); await shot(p, 'desk-en'); await to(p, '#times'); await shot(p, 'desk-en-times');
+  await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(1200); await p.click('#lang'); await p.waitForTimeout(1200); ok('English toggle', /only indoor court/.test(await p.textContent('.lead')) && await p.evaluate(() => document.documentElement.lang) === 'en'); await shot(p, 'desk-en'); await to(p, '#times'); await shot(p, 'desk-en-times');
   await p.context().close();
 }
 // 2 every size: nothing wider than the screen, buttons inside, text not cut

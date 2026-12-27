@@ -138,9 +138,9 @@ export const I18N = {
     nav: { coach: 'เรียนกับโค้ช', fame: 'ผลงานลูกศิษย์', strings: 'ขึ้นเอ็น', points: 'แต้มสะสม', times: 'เวลาว่าง', menu: 'เมนู', close: 'ปิด' },
     loader: 'กำลังเปิดสนาม',
     hero: {
-      lines: ['เรียนเทนนิส', 'ในสนามในร่ม', 'แห่งเดียวในอุตรดิตถ์'],
-      ctaBook: 'ดูเวลาว่างและจองคอร์ต', ctaLesson: 'จองเรียนกับโค้ชมาร์ค',
-      coach: 'โค้ชมาร์ค ITF Level 1', call: 'โทร', hint: 'ตีลูกอีกครั้ง', soundOn: 'เปิดเสียง', soundOff: 'ปิดเสียง',
+      lead: 'สนามเทนนิสในร่ม<br>แห่งเดียวในอุตรดิตถ์', cred: 'สอนโดย Worradit Pathamarot โค้ช ITF Level 1 <span class="more">จบหลักสูตร 80 ชั่วโมงของสมาคมลอนเทนนิสฯ และ ITF</span>',
+      ctaBook: 'ดูเวลาว่างและจองคอร์ต', ctaLesson: 'จองเรียนกับโค้ช',
+      call: 'โทร', hint: 'ตีลูกอีกครั้ง', soundOn: 'เปิดเสียง', soundOff: 'ปิดเสียง',
     },
     times: {
       title: 'ช่องระหว่างเส้นเอ็น<br>คือเวลาว่าง',
@@ -236,9 +236,9 @@ export const I18N = {
     nav: { coach: 'Lessons', fame: 'Results', strings: 'Stringing', points: 'Points', times: 'Free times', menu: 'Menu', close: 'Close' },
     loader: 'Opening the court',
     hero: {
-      lines: ['Learn tennis on', 'the only indoor court', 'in Uttaradit'],
-      ctaBook: 'See free times and book', ctaLesson: 'Book a lesson with Coach Mark',
-      coach: 'Coach Mark, ITF Level 1', call: 'Call', hint: 'Hit it again', soundOn: 'Sound on', soundOff: 'Sound off',
+      lead: 'The only indoor court<br>in Uttaradit', cred: 'Lessons with Worradit Pathamarot, ITF Level 1 coach <span class="more">Trained on the 80-hour LTAT/ITF course</span>',
+      ctaBook: 'See free times and book', ctaLesson: 'Book a lesson',
+      call: 'Call', hint: 'Hit it again', soundOn: 'Sound on', soundOff: 'Sound off',
     },
     times: {
       title: 'The gaps between<br>the strings are free times',

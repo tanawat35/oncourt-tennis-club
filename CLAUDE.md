@@ -11,6 +11,7 @@ Client: Coach Mark (Worradit Pathamarot), first and only indoor tennis court in 
 - Bas chose A on 27 Dec 2026. Read `docs/brief.md` and `DESIGN.md` before changing anything visual. B and C stay in `docs/directions/` for reference.
 - Branch `round3-strings` is live on GitHub Pages since 27 Dec 2026 (Bas asked for the link). The September look is on `main`.
 - Bas then found the colours bland and asked for excitement; he picked mood 1 (blue cut with red, ball flying at the viewer) plus interface effects. Built 27 Dec 2026; see DESIGN.md section 9. Other moods are kept as pictures in `docs/moods/`.
+- First screen changed 27 Dec 2026: big English club name painted on the court, then the only-indoor-court line and the coach's ITF training. See DESIGN.md section 3.
 
 ## Rules that must survive a redesign
 - Logic in `src/store.js`, `src/booking.js`, `src/admin.js`, `src/promptpay.js`, `server/server.js`: booking without double-booking, lessons, membership, points, coach admin. Restyle the screens, do not rewrite the rules.

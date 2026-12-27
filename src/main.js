@@ -28,7 +28,6 @@ function applyLang() {
   const t = I18N[lang];
   document.documentElement.lang = lang;
   $$('[data-i18n]').forEach((el) => { const v = get(el.dataset.i18n); if (typeof v === 'string') el.innerHTML = v; });
-  $('#hero-title').innerHTML = t.hero.lines.map(esc).join(' <br>');
   $('#lang').textContent = lang === 'th' ? 'EN' : 'ไทย'; $('#lang').setAttribute('aria-label', lang === 'th' ? 'Switch to English' : 'เปลี่ยนเป็นภาษาไทย');
   $('#menu').textContent = $('#links').classList.contains('open') ? t.nav.close : t.nav.menu;
   $$('.sound').forEach((b) => { b.textContent = soundOn ? t.hero.soundOff : t.hero.soundOn; b.setAttribute('aria-pressed', String(soundOn)); });
@@ -60,7 +59,7 @@ function applyLang() {
   $('#year').textContent = new Date().getFullYear();
   document.title = lang === 'th' ? 'On Court อุตรดิตถ์ | จองคอร์ตเทนนิสในร่ม เรียนกับโค้ชมาร์ค' : 'On Court Uttaradit | Indoor tennis court and lessons';
   sayTension();
-  scene?.setHeadline(t.hero.lines); times?.render(); booker?.render(); watchVideos();
+  scene?.setHeadline(['ON', 'COURT', 'TENNIS CLUB']); times?.render(); booker?.render(); watchVideos();
 }
 
 function sayTension() {
@@ -120,8 +119,8 @@ function initStory() {
 
 function placeHero() {
   if (!scene) return;
-  const r = document.documentElement.style, a = scene.heroPoint(-5.9, 1.42), p = scene.heroPoint(0.54, 5.8);
-  r.setProperty('--cta-x', Math.max(24, Math.round(a[0])) + 'px'); r.setProperty('--cta-y', Math.round(a[1]) + 'px'); r.setProperty('--cta-py', Math.round(p[1]) + 'px');
+  const r = document.documentElement.style, a = scene.heroPoint(-6.96, -0.6), y = scene.heroPoint(-6.96, 0.12), p = scene.heroPoint(0.57, 5.38);
+  r.setProperty('--cta-x', Math.max(24, Math.round(a[0])) + 'px'); r.setProperty('--cta-y', Math.round(y[1]) + 'px'); r.setProperty('--cta-px', Math.max(18, Math.round(p[0])) + 'px'); r.setProperty('--cta-py', Math.round(p[1]) + 'px');
 }
 
 // ── lightbox
@@ -189,7 +188,7 @@ function initTouch(fx) {
 // ── boot
 async function boot() {
   const root = document.documentElement;
-  await Promise.race([Promise.all(['500 40px Plex', '400 17px Plex', '600 17px Plex'].map((f) => document.fonts.load(f, 'กA1'))), new Promise((r) => setTimeout(r, 3000))]);
+  await Promise.race([Promise.all(['500 40px Plex', '400 17px Plex', '600 17px Plex', '500 17px Jamjuree', '600 17px Jamjuree', 'italic 640 40px Zalando'].map((f) => document.fonts.load(f, 'กA1'))), new Promise((r) => setTimeout(r, 3000))]);
   try { scene = createScene($('#gl'), { mobile, reduced }); } catch (e) { console.info('WebGL unavailable, using the still picture'); }
   root.classList.add(scene ? 'gl' : 'no-gl'); root.style.setProperty('--still', `url("${new URL(M('hero-still.webp'), document.baseURI)}")`); root.style.setProperty('--still-p', `url("${new URL(M('hero-still-phone.webp'), document.baseURI)}")`); root.classList.toggle('portrait', innerWidth < innerHeight);
   if (!reduced) { lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 0.95 }); gsap.ticker.lagSmoothing(0); }

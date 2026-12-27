@@ -14,7 +14,8 @@ Midday light falling across an indoor hard court. One giant racquet is the whole
 | Error / OK | `#b3261e` / `#1d6b41` on white | form messages |
 
 ## 3. Type
-IBM Plex Sans Thai 400/500/600 only. Headline 34–60 px / 1.32, section heading 30–44 px / 1.35 weight 500, body 17 px / 1.75, small 15 px. Tabular figures for times and prices. No letter-spacing, no capitals device. Break Thai headlines by hand.
+The club name on the first screen: Zalando Sans Expanded Italic 640 (OFL), capitals, painted on the floor by `paintHeadline` in `src/scene.js`, with the yellow flight arc of the club's logo. The words under it: Bai Jamjuree 500/600 (OFL). Both only on the first screen (Bas's choice, 27 Dec 2026: English club name, modern face, credible coach, no "โค้ชมาร์ค" as headline).
+Everything else: IBM Plex Sans Thai 400/500/600. Section heading 30–44 px / 1.35 weight 500, body 17 px / 1.75, small 15 px. Tabular figures for times and prices. No letter-spacing, no capitals device. Break Thai headlines by hand.
 
 ## 4. Components
 - Button: rectangle, radius 3 px, 52 px high, weight 600. On blue: white with navy text. On white: navy with white text. Hover: ball yellow spreads from the pointer; press squashes it and throws felt; focus is a 3 px outline 3 px away; disabled 45 %.
